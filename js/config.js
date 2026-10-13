@@ -1,0 +1,108 @@
+/*
+ * DODGE CHAOS - 設定値
+ * ゲームバランスや見た目の調整はこのファイルの数値を変更する。
+ */
+(function (root) {
+  'use strict';
+
+  var DC = (root.DodgeChaos = root.DodgeChaos || {});
+
+  DC.CONFIG = {
+    // 自己ベストを保存する localStorage のキー
+    storageKey: 'dodge-chaos.best-score.v1',
+
+    // 1フレームで進める最大秒数（タブ復帰直後などの時間の飛びを抑える）
+    maxDeltaTime: 0.05,
+    // 物理更新の最大刻み幅（高速移動時のすり抜け防止）
+    maxSubStep: 1 / 120,
+    // 描画解像度の上限（高DPI環境での負荷対策）
+    maxDevicePixelRatio: 2,
+
+    player: {
+      radius: 11, // 見た目の半径
+      hitRadius: 7, // 当たり判定の半径（見た目より少し小さくして理不尽さを減らす）
+      followRate: 22, // マウスへの追従の速さ（大きいほど速い）
+      trailLength: 12
+    },
+
+    coil: {
+      // 基本半径の候補と出現比率（画面サイズに応じて sizeScale 倍される）
+      sizes: [16, 19, 22, 25, 28, 32, 38],
+      sizeWeights: [3, 4, 4, 4, 3, 2, 1],
+      // 円筒の奥行き方向（半径に対する比率）。正面の円から右上方向へ胴体が伸びる
+      depthX: 0.42,
+      depthY: -0.36,
+      holeRatio: 0.4, // 中央の穴の半径比
+      hitboxScale: 0.9, // 当たり判定の半径比
+
+      // 基本速度 = 画面の短辺 × baseSpeedRatio（min〜max の範囲に制限）
+      baseSpeedRatio: 0.26,
+      minBaseSpeed: 150,
+      maxBaseSpeed: 240,
+      speedJitter: 0.15, // 個体ごとの速度のばらつき（±15%）
+      bigCoilSlowdown: 0.25, // 大きいコイルほど遅くする割合
+
+      aimJitter: 0.2, // プレイヤー方向からのずれ（ラジアン）
+      spawnPadding: 10, // 画面外に出現させる余白
+      safeSpawnDistance: 230, // プレイヤーにこれより近い位置には出現させない
+      minSpawnSeparation: 18, // 既存コイルとの最低間隔
+      spawnAttempts: 10, // 出現位置の再抽選回数
+      minSpawnGap: 0.12, // 連続出現の最短間隔（秒）
+      retryDelay: 0.08, // 出現できなかった場合の再試行までの秒数
+      firstSpawnDelay: 0.9, // ゲーム開始から最初の出現までの秒数
+      despawnMargin: 80, // 画面外へこれ以上離れたら削除
+      maxAge: 30, // 念のための寿命（秒）
+      spinMin: 0.6,
+      spinMax: 2.0,
+      trailTime: 0.16, // 残像の長さ（速度 × 秒）
+
+      // ネオンの差し色（プレイヤーのシアンと区別できる暖色・マゼンタ系）
+      palettes: [
+        { name: 'magenta', rgb: [255, 43, 214] },
+        { name: 'rose', rgb: [255, 70, 120] },
+        { name: 'amber', rgb: [255, 150, 50] }
+      ]
+    },
+
+    // 難易度の推移（この間は線形補間するため急激な変化は起きない）
+    //   interval: 出現間隔(秒) / speed: 速度倍率 / maxCoils: 同時出現数の上限 / scoreRate: 毎秒の加点
+    difficulty: {
+      phaseStarts: [0, 15, 30, 60],
+      keyframes: [
+        { t: 0, interval: 1.15, speed: 1.0, maxCoils: 8, scoreRate: 10 },
+        { t: 15, interval: 1.0, speed: 1.0, maxCoils: 12, scoreRate: 12 },
+        { t: 30, interval: 0.8, speed: 1.0, maxCoils: 16, scoreRate: 15 },
+        { t: 60, interval: 0.58, speed: 1.25, maxCoils: 24, scoreRate: 20 },
+        { t: 120, interval: 0.46, speed: 1.42, maxCoils: 30, scoreRate: 26 },
+        { t: 180, interval: 0.4, speed: 1.52, maxCoils: 34, scoreRate: 30 },
+        { t: 240, interval: 0.36, speed: 1.6, maxCoils: 36, scoreRate: 32 }
+      ],
+      // どれだけ時間が経ってもこれ以上は難しくしない
+      absoluteMaxCoils: 44
+    },
+
+    // 画面サイズによる補正（基準は 1280×720）
+    screen: {
+      referenceArea: 1280 * 720,
+      minAreaFactor: 0.6,
+      maxAreaFactor: 1.8,
+      sizeReference: 800,
+      sizeScaleMin: 0.8,
+      sizeScaleMax: 1.25
+    },
+
+    gameOver: {
+      revealDelay: 0.9, // 爆発演出の後、結果画面を出すまでの秒数
+      buttonLock: 0.45, // 結果画面表示直後の誤クリック防止時間
+      shakeTime: 0.45,
+      shakeStrength: 10,
+      particleCount: 70
+    },
+
+    colors: {
+      cyan: [34, 243, 255],
+      blue: [58, 123, 255],
+      magenta: [255, 43, 214]
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

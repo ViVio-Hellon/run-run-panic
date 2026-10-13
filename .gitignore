@@ -1,0 +1,10 @@
+# 依存パッケージ（テスト用の Playwright など）
+node_modules/
+
+# テスト結果・スクリーンショット
+test-results/
+
+# OS / エディタ
+.DS_Store
+Thumbs.db
+*.log

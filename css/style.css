@@ -1,0 +1,381 @@
+/* DODGE CHAOS - スタイル */
+
+:root {
+  --bg: #05060f;
+  --navy: #0a1030;
+  --cyan: #22f3ff;
+  --blue: #3a7bff;
+  --magenta: #ff2bd6;
+  --text: #e8f6ff;
+  --muted: #8fa3c7;
+  --panel: rgba(6, 10, 30, 0.72);
+  --font-display: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Meiryo', system-ui, sans-serif;
+  --font-number: ui-monospace, 'SFMono-Regular', 'Consolas', 'Menlo', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-display);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* プレイ中は OS のカーソルを隠す（照準は Canvas に描画） */
+body[data-state='playing'],
+body[data-state='playing'] * {
+  cursor: none;
+}
+
+.app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.game-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- HUD ---------- */
+
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 14px 20px;
+  pointer-events: none;
+  font-family: var(--font-number);
+}
+
+.hud-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+}
+
+.hud-item--time {
+  align-items: center;
+}
+
+.hud-item--best {
+  align-items: flex-end;
+}
+
+.hud-label {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: var(--muted);
+}
+
+.hud-value {
+  font-size: clamp(20px, 2.6vw, 28px);
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 6px rgba(34, 243, 255, 0.85), 0 0 18px rgba(34, 243, 255, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-item--best .hud-value {
+  text-shadow: 0 0 6px rgba(255, 43, 214, 0.85), 0 0 18px rgba(255, 43, 214, 0.35);
+}
+
+/* ---------- 画面（タイトル / ゲームオーバー） ---------- */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(5, 8, 28, 0.35) 0%, rgba(2, 3, 10, 0.7) 100%);
+  animation: screen-in 0.35s ease-out;
+}
+
+.screen--gameover {
+  background: radial-gradient(ellipse at center, rgba(20, 4, 28, 0.55) 0%, rgba(2, 3, 10, 0.82) 100%);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  max-width: 720px;
+  width: 100%;
+  text-align: center;
+}
+
+.logo {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.95;
+  font-size: clamp(48px, 11vw, 112px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.06em;
+}
+
+.logo-dodge {
+  color: #eafdff;
+  text-shadow: 0 0 4px #fff, 0 0 12px var(--cyan), 0 0 32px var(--cyan), 0 0 64px rgba(34, 243, 255, 0.6);
+}
+
+.logo-chaos {
+  color: #ffe9fb;
+  text-shadow: 0 0 4px #fff, 0 0 12px var(--magenta), 0 0 32px var(--magenta), 0 0 64px rgba(255, 43, 214, 0.6);
+  animation: flicker 4s infinite;
+}
+
+.tagline {
+  margin: 0;
+  font-size: clamp(14px, 2vw, 17px);
+  color: var(--text);
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 10px rgba(58, 123, 255, 0.8);
+}
+
+.best-line {
+  margin: 0;
+  font-family: var(--font-number);
+  letter-spacing: 0.3em;
+  color: var(--muted);
+}
+
+.best-value {
+  margin-left: 0.4em;
+  color: #fff;
+  font-size: 1.4em;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 8px rgba(255, 43, 214, 0.9);
+}
+
+.howto {
+  margin: 4px 0 0;
+  padding: 12px 18px;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--muted);
+  border: 1px solid rgba(34, 243, 255, 0.18);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+/* ---------- ボタン ---------- */
+
+.neon-button {
+  min-width: 200px;
+  padding: 14px 28px;
+  font: 700 18px/1 var(--font-display);
+  letter-spacing: 0.25em;
+  text-indent: 0.25em;
+  color: var(--cyan);
+  background: rgba(4, 12, 30, 0.6);
+  border: 2px solid var(--cyan);
+  border-radius: 6px;
+  box-shadow: 0 0 10px rgba(34, 243, 255, 0.45), inset 0 0 10px rgba(34, 243, 255, 0.2);
+  text-shadow: 0 0 8px rgba(34, 243, 255, 0.9);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+
+.neon-button:hover:not(:disabled),
+.neon-button:focus-visible {
+  color: #031018;
+  background: var(--cyan);
+  box-shadow: 0 0 18px rgba(34, 243, 255, 0.9), 0 0 42px rgba(34, 243, 255, 0.45);
+  text-shadow: none;
+  outline: none;
+}
+
+.neon-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.neon-button--primary {
+  font-size: 20px;
+}
+
+.neon-button:not(.neon-button--primary) {
+  color: var(--magenta);
+  border-color: var(--magenta);
+  box-shadow: 0 0 10px rgba(255, 43, 214, 0.45), inset 0 0 10px rgba(255, 43, 214, 0.2);
+  text-shadow: 0 0 8px rgba(255, 43, 214, 0.9);
+}
+
+.neon-button:not(.neon-button--primary):hover:not(:disabled),
+.neon-button:not(.neon-button--primary):focus-visible {
+  color: #19020f;
+  background: var(--magenta);
+  box-shadow: 0 0 18px rgba(255, 43, 214, 0.9), 0 0 42px rgba(255, 43, 214, 0.45);
+}
+
+.neon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+/* ---------- ゲームオーバー ---------- */
+
+.gameover-title {
+  margin: 0;
+  white-space: nowrap;
+  font-size: clamp(40px, 8vw, 84px);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  color: #ffe9fb;
+  text-shadow: 0 0 4px #fff, 0 0 12px var(--magenta), 0 0 32px var(--magenta), 0 0 64px rgba(255, 43, 214, 0.55);
+}
+
+.new-record {
+  margin: -6px 0 0;
+  padding: 4px 14px;
+  font-family: var(--font-number);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: #031018;
+  background: var(--cyan);
+  border-radius: 4px;
+  box-shadow: 0 0 16px rgba(34, 243, 255, 0.8);
+  animation: pulse 0.9s ease-in-out infinite alternate;
+}
+
+.result {
+  margin: 0;
+  width: min(100%, 360px);
+  padding: 14px 22px;
+  border: 1px solid rgba(255, 43, 214, 0.3);
+  border-radius: 8px;
+  background: var(--panel);
+  font-family: var(--font-number);
+}
+
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 6px 0;
+}
+
+.result-row + .result-row {
+  border-top: 1px solid rgba(143, 163, 199, 0.15);
+}
+
+.result dt {
+  letter-spacing: 0.3em;
+  color: var(--muted);
+}
+
+.result dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 8px rgba(34, 243, 255, 0.7);
+}
+
+.result-row--score dd {
+  font-size: 34px;
+}
+
+.noscript {
+  position: absolute;
+  inset: auto 0 40%;
+  text-align: center;
+}
+
+/* ---------- アニメーション ---------- */
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes flicker {
+  0%,
+  92%,
+  100% {
+    opacity: 1;
+  }
+  93% {
+    opacity: 0.55;
+  }
+  94% {
+    opacity: 1;
+  }
+  96% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-chaos,
+  .new-record,
+  .screen {
+    animation: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .hud {
+    padding: 10px 12px;
+  }
+
+  .hud-item {
+    min-width: 0;
+  }
+
+  .neon-button {
+    min-width: 160px;
+  }
+}

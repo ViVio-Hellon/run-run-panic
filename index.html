@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DODGE CHAOS</title>
+    <meta name="description" content="マウスで操作する見下ろし型サバイバルゲーム。四方から迫る金属コイルを避けて生き残れ。" />
+    <meta name="theme-color" content="#05060f" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body data-state="title">
+    <main id="app" class="app">
+      <canvas id="game-canvas" class="game-canvas" aria-label="DODGE CHAOS のゲーム画面"></canvas>
+
+      <!-- プレイ中の表示 -->
+      <div id="hud" class="hud" hidden>
+        <div class="hud-item hud-item--score">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-item hud-item--time">
+          <span class="hud-label">TIME</span>
+          <span id="hud-time" class="hud-value">0.0s</span>
+        </div>
+        <div class="hud-item hud-item--best">
+          <span class="hud-label">BEST</span>
+          <span id="hud-best" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <!-- タイトル画面 -->
+      <section id="title-screen" class="screen screen--title" aria-labelledby="game-title">
+        <div class="panel">
+          <h1 id="game-title" class="logo">
+            <span class="logo-dodge">DODGE</span>
+            <span class="logo-chaos">CHAOS</span>
+          </h1>
+          <p class="tagline">迫りくる金属コイルをかわして、生き残れ。</p>
+          <button id="start-button" class="neon-button neon-button--primary" type="button">GAME START</button>
+          <p class="best-line">BEST <span id="title-best" class="best-value">0</span></p>
+          <ul class="howto">
+            <li>マウスを動かすとプレイヤーが追従します</li>
+            <li>コイルに触れるとゲームオーバー</li>
+            <li>長く生き残るほどスコアが伸びます</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ゲームオーバー画面 -->
+      <section id="gameover-screen" class="screen screen--gameover" aria-labelledby="gameover-title" hidden>
+        <div class="panel">
+          <h2 id="gameover-title" class="gameover-title">GAME OVER</h2>
+          <p id="new-record" class="new-record" hidden>NEW BEST!</p>
+          <dl class="result">
+            <div class="result-row result-row--score">
+              <dt>SCORE</dt>
+              <dd id="result-score">0</dd>
+            </div>
+            <div class="result-row">
+              <dt>TIME</dt>
+              <dd id="result-time">0.0s</dd>
+            </div>
+            <div class="result-row">
+              <dt>BEST</dt>
+              <dd id="result-best">0</dd>
+            </div>
+          </dl>
+          <div class="button-row">
+            <button id="retry-button" class="neon-button neon-button--primary" type="button">RETRY</button>
+            <button id="title-button" class="neon-button" type="button">TITLE</button>
+          </div>
+        </div>
+      </section>
+
+      <noscript>
+        <p class="noscript">このゲームを遊ぶには JavaScript を有効にしてください。</p>
+      </noscript>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/difficulty.js"></script>
+    <script src="js/spawner.js"></script>
+    <script src="js/coil-renderer.js"></script>
+    <script src="js/renderer.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>
