@@ -1,0 +1,13 @@
+# 起動ファイルは CP932（Shift-JIS）+ CRLF で保存する。
+#   .bat … cmd.exe がコンソールのコードページ（932）で読む
+#   .vbs … WSH がシステム ANSI コードページ（932）で読む
+# UTF-8 で保存し直すと現場で文字化けし、「ダブルクリックしても何も起きない」になる。
+# tests/python/test_launch_files.py が文字コードと改行を確認している。
+#
+# working-tree-encoding は使わない。フォルダーごとコピーして配る運用では git の変換が
+# 効かないので、リポジトリの中身がそのまま動く形にしておく。
+*.bat text eol=crlf
+*.vbs text eol=crlf
+
+*.jpg binary
+*.png binary

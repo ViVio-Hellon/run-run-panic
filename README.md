@@ -3,11 +3,12 @@
 マウスで操作する見下ろし型のサバイバルゲームです。
 画面の四方から迫ってくる金属製コイルを避けながら、できるだけ長く生き残ってハイスコアを目指します。
 
-![プレイ画面](assets/screenshot.jpg)
+![プレイ画面](docs/images/screenshot.jpg)
 
-- HTML / CSS / JavaScript のみ（外部ライブラリ・フレームワーク不要）
+- ゲーム本体は HTML / CSS / JavaScript のみ（外部ライブラリ・フレームワーク不要）
 - 描画は HTML Canvas、アニメーションは `requestAnimationFrame`
-- サーバー・データベース・ユーザー登録は不要。`index.html` を開くだけで遊べます
+- 社内PC向けに、Python の標準ライブラリだけで動く起動・停止の仕組み付き（`Start.vbs`）
+- GitHub Pages や `index.html` の直接表示でも、そのまま遊べます
 - 自己ベストはブラウザの `localStorage` に保存
 
 ## 遊び方・操作方法
@@ -45,22 +46,32 @@
 同時に出現するコイルの数と移動速度には上限があり、どれだけ長く生き残っても処理が重くなりすぎたり、回避不可能になったりしないように調整しています。
 画面が大きい場合はコイルの大きさ・速度・出現数を少しだけ補正します。
 
-数値は `js/config.js` にまとめてあり、ここを変更すればバランスを調整できます。
+数値は `app/static/js/config.js` にまとめてあり、ここを変更すればバランスを調整できます。
 
 ## 起動方法
 
-### いちばん簡単な方法
+### 社内PC（Windows）で使う場合 — おすすめ
 
-`index.html` をブラウザ（Chrome / Edge / Firefox / Safari の最新版）で開くだけで遊べます。
-ファイルをダブルクリックして開く（`file://`）場合でも動作します。
+Python 3.9 以上が入っていれば、追加のインストールは不要です（`pip install` もしません）。
 
-### ローカルサーバーで開く場合（任意）
+| ファイル | 使う場面 |
+| --- | --- |
+| `Start.vbs` | **通常の起動。ダブルクリックするとブラウザーにゲームが開きます** |
+| `start.bat` | 起動しないときの診断。原因がコンソールに表示されます |
+| `stop.bat` | 明示的に停止する（このアプリだけを止めます） |
 
-```bash
-# Python がある場合
-python -m http.server 8000
-# → http://localhost:8000/ を開く
-```
+- ブラウザーのゲーム画面を閉じると、約8秒後にバックエンド（Python）も自動で終了します。
+- 2回起動しても多重起動せず、すでに開いているゲームにつながります。
+- ログや一時ファイルはアプリのフォルダーではなく `%LOCALAPPDATA%\DodgeChaos` に置きます。
+  アプリのフォルダーを共有フォルダーに置いても、利用者どうしでぶつかりません。
+
+配置・終了・困ったときの対応は [docs/運用手順.md](docs/運用手順.md) にまとめています。
+
+### ブラウザーで直接開く場合
+
+リポジトリ直下の `index.html` をブラウザー（Chrome / Edge / Firefox / Safari の最新版）で開くと、
+ゲーム画面（`app/templates/index.html`）へ移って遊べます。ファイルをダブルクリックして開く（`file://`）場合でも動作します。
+この場合はバックエンドを使わないので、ログや自動終了などの仕組みは動きません。
 
 ## ハイスコアの保存方法
 
@@ -83,55 +94,117 @@ python -m http.server 8000
    - 例: このリポジトリ（`ViVio-Hellon/run-run-panic`）を `main` から公開した場合は
      `https://vivio-hellon.github.io/run-run-panic/`
 
+公開URLを開くと、リポジトリ直下の `index.html` からゲーム画面（`app/templates/index.html`）へ移ります。
+Python のファイルも一緒に配信されますが、Pages 上では使われません（実行もされません）。
 ルートにある `.nojekyll` は、GitHub Pages の Jekyll 処理を行わずにファイルをそのまま配信するためのものです。
 
 ## ファイル構成
 
+アプリ本体（共有してよい・実行中に書き換わらない）と、利用者ごとのローカル領域
+（実行中に変化する）を分けています。
+
 ```
-.
-├── index.html            画面の骨組み（タイトル / HUD / ゲームオーバー）
-├── css/
-│   └── style.css         ネオン調のデザイン
-├── js/
-│   ├── config.js         調整用の設定値（難易度・速度・大きさ・色など）
-│   ├── utils.js          計算用の小さな関数
-│   ├── storage.js        自己ベストの保存・読み込み（localStorage）
-│   ├── difficulty.js     生存時間 → 難易度・スコアの計算
-│   ├── spawner.js        コイルの出現位置・進行方向の決定
-│   ├── coil-renderer.js  金属コイルの立体風描画（スプライトのキャッシュ付き）
-│   ├── renderer.js       背景・プレイヤー・エフェクトの描画
-│   ├── ui.js             画面（HTML 要素）の表示切り替え
-│   ├── game.js           ゲーム本体（状態管理・更新・当たり判定・スコア）
-│   └── main.js           起動処理・イベントの接続
-├── assets/
-│   ├── favicon.svg
-│   └── screenshot.jpg    README 用の画像
-├── tests/
-│   ├── unit/             ロジックの自動テスト（Node.js 標準のテストランナー）
-│   └── e2e/              実ブラウザでの動作確認（Playwright）
-├── package.json          テスト実行用（ゲーム自体には不要）
-├── .nojekyll
-└── .gitignore
+<アプリのフォルダー>
+├─ Start.vbs              通常の起動（CP932 / CRLF で保存）
+├─ start.bat              診断起動（CP932 / CRLF）
+├─ stop.bat               停止（CP932 / CRLF）
+├─ start_app.py           Python 側の起動開始点（環境確認 → 多重起動の判定 → サーバー → ブラウザー）
+├─ launch_guard.py        多重起動の防止・既存インスタンスの判定・版の入れ替え
+├─ server.py              Web サーバーの起動だけ（標準ライブラリの http.server）
+├─ process_manager.py     安全な停止（正常終了の要求 → 照合してから PID で停止）
+├─ loading.html           起動待機画面
+├─ index.html             GitHub Pages / 直接表示の入口（ゲーム画面へ移る）
+├─ requirements.txt       追加パッケージなし（標準ライブラリだけで動く）
+├─ README.md
+├─ config/
+│  └─ app.json            アプリごとの値（ID・表示名・ポート・監視レベル・保持期間）
+├─ foundation/            共通基盤（アプリ固有の名前を入れない。別のアプリへ流用できる）
+│  ├─ app_config.py       設定の読み取りと検査
+│  ├─ local_area.py       ユーザー別ローカル領域
+│  ├─ bootstrap.py        Python キャッシュをローカル領域へ向ける
+│  ├─ logging_setup.py    ログの初期化と整理
+│  ├─ idle_watch.py       画面が無くなったら止める（監視レベル1）
+│  └─ web.py              Web の土台と共通API（/api/health・/api/alive・/api/shutdown）
+├─ app/                   このアプリ固有のもの
+│  ├─ __init__.py         画面の登録と準備
+│  ├─ routes/pages.py     ゲーム画面の配信（起動ごとの鍵を埋め込む）
+│  ├─ templates/
+│  │  └─ index.html       ゲーム画面（タイトル / HUD / ゲームオーバー）
+│  └─ static/
+│     ├─ css/style.css    ネオン調のデザイン
+│     ├─ images/favicon.svg
+│     └─ js/
+│        ├─ config.js         調整用の設定値（難易度・速度・大きさ・色など）
+│        ├─ utils.js          計算用の小さな関数
+│        ├─ storage.js        自己ベストの保存・読み込み（localStorage）
+│        ├─ difficulty.js     生存時間 → 難易度・スコアの計算
+│        ├─ spawner.js        コイルの出現位置・進行方向の決定
+│        ├─ coil-renderer.js  金属コイルの立体風描画（スプライトのキャッシュ付き）
+│        ├─ renderer.js       背景・プレイヤー・エフェクトの描画
+│        ├─ ui.js             画面（HTML 要素）の表示切り替え
+│        ├─ game.js           ゲーム本体（状態管理・更新・当たり判定・スコア）
+│        ├─ main.js           起動処理・イベントの接続
+│        └─ backend-link.js   バックエンドとの接続監視（心拍・閉じた合図・切断の帯）
+├─ docs/
+│  ├─ 運用手順.md          配置・起動・終了・困ったとき・設定
+│  └─ images/screenshot.jpg
+└─ tests/
+   ├─ python/             起動基盤のテスト（Python 標準の unittest）
+   └─ js/
+      ├─ unit/            ゲームのロジックのテスト（Node.js 標準のテストランナー）
+      └─ e2e/             実ブラウザーでの動作確認（Playwright）
+
+%LOCALAPPDATA%\DodgeChaos     利用者ごとのローカル領域（実行中に変化するもの）
+├─ runtime   起動中のプロセスID・ポート・URL（停止すると消える）
+├─ logs      記録（YYYYMMDD.log、14日で整理）
+├─ pycache   Python のキャッシュ
+├─ cache     再取得できる高速化用データ
+├─ work      一時ファイル（24時間で整理）
+└─ backup    利用者ごとのバックアップ（自動では消さない）
 ```
 
+推奨構成のうち、次のものは置いていません（必要になった時点で追加します）。
+- `app/services`・`app/repositories`・`app/models` … ゲームの処理はブラウザーの JavaScript で完結しており、
+  サーバー側に業務の処理やデータ保存が無いため
+- `data`・`assets` … 初期マスタや帳票テンプレートなど、処理の材料にあたるものが無いため
+
+### 監視レベル
+
+このアプリは **監視レベル1（通常の操作アプリ）** です。ブラウザーを閉じた後に処理を続ける必要が無いので、
+画面が無くなったらバックエンドも終了します。備えている仕組みは次のとおりです。
+
+| 仕組み | 実装 |
+| --- | --- |
+| 起動待機表示 | `loading.html`（準備ができるまで「/」で返し、準備後にゲーム画面へ切り替え） |
+| 起動確認API | `GET /api/health`（`app_id` を返し、別のアプリとの取り違えを防ぐ） |
+| 多重起動防止 | `launch_guard.py`（記録ファイルを排他的に作成し、生存とアプリIDで判定） |
+| ログ | `foundation/logging_setup.py`（`%LOCALAPPDATA%\DodgeChaos\logs`） |
+| 安全な停止 | `process_manager.py` / `stop.bat`（正常終了の要求 → 照合してから PID。名前では止めない） |
+| 接続監視 | `backend-link.js`（心拍・閉じた合図・切断時の帯）と `foundation/idle_watch.py`（自動終了） |
+
 ゲーム処理（`game.js` など）は DOM に依存しないため、Node.js 上で単体テストできます。
-ブラウザでは `window.DodgeChaos.game` からゲームの状態を参照できます（動作確認・デバッグ用）。
+ブラウザーでは `window.DodgeChaos.game` からゲームの状態を参照できます（動作確認・デバッグ用）。
 
 ## テスト
 
-ゲームを遊ぶだけならテスト環境は不要です。開発時の確認用です（Node.js 22 以上）。
+ゲームを遊ぶだけならテスト環境は不要です。開発時の確認用です。
 
 ```bash
-# ロジックの自動テスト（追加インストール不要）
+# 起動基盤のテスト（Python 3.9 以上。追加インストール不要）
+python -B -m unittest discover -s tests/python
+
+# ゲームのロジックのテスト（Node.js 22 以上。追加インストール不要）
 npm test
 
-# 実ブラウザでの動作確認（初回のみ Playwright とブラウザを取得）
+# 実ブラウザーでの動作確認（初回のみ Playwright とブラウザーを取得）
 npm install
 npx playwright install chromium
 npm run test:e2e
 ```
 
-実ブラウザのテストは、GitHub Pages と同じくサブパス（`/dodge-chaos/`）配下で配信した状態と、`index.html` を直接開いた状態（`file://`）の両方で確認します。スクリーンショットは `test-results/e2e/` に保存されます。
+- Python のテストは、ローカル領域と設定を一時フォルダーに切り替えて動かすので、本番の `%LOCALAPPDATA%` は汚しません。
+- 実ブラウザーのテストは、GitHub Pages と同じサブパス（`/dodge-chaos/`）配下、`index.html` の直接表示（`file://`）、
+  Python のバックエンドから配信した状態の3通りで確認します。スクリーンショットは `test-results/e2e/` に保存されます。
 
 ## 初回版で実装していない機能
 

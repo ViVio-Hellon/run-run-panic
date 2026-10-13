@@ -379,3 +379,59 @@ body[data-state='playing'] * {
     min-width: 160px;
   }
 }
+
+/* ---------- バックエンドとの接続の帯（start_app.py から起動したときだけ出る） ---------- */
+
+.link-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  width: min(760px, calc(100% - 32px));
+  padding: 10px 14px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+  background: rgba(20, 6, 30, 0.92);
+  border: 1px solid var(--magenta);
+  border-radius: 8px;
+  box-shadow: 0 0 18px rgba(255, 43, 214, 0.35);
+}
+
+.link-banner,
+.link-banner * {
+  cursor: auto;
+}
+
+.link-banner__text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.link-banner__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.link-banner__btn {
+  padding: 6px 12px;
+  font: 600 12px/1 var(--font-display);
+  color: var(--magenta);
+  background: transparent;
+  border: 1px solid var(--magenta);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.link-banner__btn:hover,
+.link-banner__btn:focus-visible {
+  color: #19020f;
+  background: var(--magenta);
+  outline: none;
+}

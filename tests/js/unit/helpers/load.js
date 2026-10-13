@@ -5,15 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const ROOT = path.resolve(__dirname, '..', '..', '..');
-const LOGIC_FILES = [
-  'js/config.js',
-  'js/utils.js',
-  'js/storage.js',
-  'js/difficulty.js',
-  'js/spawner.js',
-  'js/game.js'
-];
+const ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+const JS_DIR = 'app/static/js';
+const LOGIC_FILES = ['config.js', 'utils.js', 'storage.js', 'difficulty.js', 'spawner.js', 'game.js'].map(
+  (f) => `${JS_DIR}/${f}`
+);
 
 function loadDodgeChaos(globals) {
   // getter（例外を投げる localStorage など）をそのまま引き継ぐため記述子ごとコピー

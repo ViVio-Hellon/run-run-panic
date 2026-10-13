@@ -24,7 +24,8 @@ try {
   process.exit(1);
 }
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = path.resolve(__dirname, '..', '..', '..');
+const GAME_PAGE = 'app/templates/index.html';
 const SHOTS = path.join(ROOT, 'test-results', 'e2e');
 const PREFIX = '/dodge-chaos/';
 const STORAGE_KEY = 'dodge-chaos.best-score.v1';
@@ -91,7 +92,8 @@ async function openGame(options) {
     }
   });
   if (opts.initScript) await page.addInitScript(opts.initScript);
-  await page.goto(opts.url || baseUrl + 'index.html');
+  await page.goto(opts.url || baseUrl + GAME_PAGE);
+  if (opts.waitUrl) await page.waitForURL(opts.waitUrl);
   await page.waitForFunction(() => window.DodgeChaos && window.DodgeChaos.game);
   return { context, page, problems };
 }
@@ -581,8 +583,11 @@ test('13. 画面サイズ変更後も正常に操作できる', async () => {
 
 test('14. GitHub Pages で公開できる（相対パスのみ・外部通信なし・file:// でも動作）', async () => {
   requestLog.length = 0;
-  const { context, page, problems } = await openGame();
+  // リポジトリ直下の index.html（Pages の入口）からゲーム画面へ移る
+  const { context, page, problems } = await openGame({ url: baseUrl, waitUrl: '**/' + GAME_PAGE });
   await page.waitForTimeout(300);
+  // バックエンド無しでは接続監視は動かない（鍵が空）
+  assert.equal(await page.evaluate(() => Boolean(window.DodgeChaos.backendLink)), false);
   // サブパス配下以外へのリクエストがない（絶対パス "/css/..." などを使っていない）
   assert.ok(requestLog.length >= 10);
   for (const p of requestLog) assert.ok(p.startsWith(PREFIX), `サブパス外へのリクエスト: ${p}`);
@@ -591,7 +596,7 @@ test('14. GitHub Pages で公開できる（相対パスのみ・外部通信な
 
   // index.html を直接開いた場合（file://）
   const fileUrl = pathToFileURL(path.join(ROOT, 'index.html')).href;
-  const local = await openGame({ url: fileUrl });
+  const local = await openGame({ url: fileUrl, waitUrl: '**/' + GAME_PAGE });
   await local.page.mouse.move(640, 360);
   await startFromTitle(local.page);
   await local.page.waitForTimeout(1500);
