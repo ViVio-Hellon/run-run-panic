@@ -8,6 +8,7 @@
  * 状態遷移（どちらのモードも共通）:
  *   title --(開始ボタン)--> playing --(終了条件)--> dying --(演出後)--> gameover
  *   gameover --(RETRY: 同じモード)--> playing / gameover --(TITLE)--> title
+ *   playing <--(Esc / 一時停止ボタン)--> paused --(終了して結果を見る)--> gameover
  *
  * アニメーションループは requestAnimationFrame 1本だけで、状態に関係なく
  * 起動は一度きり（startLoop を何度呼んでも重複しない）。
@@ -24,7 +25,8 @@
     TITLE: 'title',
     PLAYING: 'playing',
     DYING: 'dying',
-    GAMEOVER: 'gameover'
+    GAMEOVER: 'gameover',
+    PAUSED: 'paused'
   };
 
   /*
@@ -189,6 +191,37 @@
     } else {
       this.ui.updateHud(Math.floor(this.score), this.time, Math.max(this.store.best, Math.floor(this.score)));
     }
+  };
+
+  // ---------------------------------------------------------------------
+  // 一時停止と途中終了
+  // ---------------------------------------------------------------------
+
+  Game.prototype.pause = function () {
+    if (this.state !== STATE.PLAYING) return false;
+    this.state = STATE.PAUSED;
+    if (this.ui) this.ui.showPause();
+    return true;
+  };
+
+  Game.prototype.resume = function () {
+    if (this.state !== STATE.PAUSED) return false;
+    this.state = STATE.PLAYING;
+    if (this.ui) this.ui.hidePause(this.mode);
+    return true;
+  };
+
+  Game.prototype.togglePause = function () {
+    return this.state === STATE.PAUSED ? this.resume() : this.pause();
+  };
+
+  // 途中でやめる。そこまでのスコアで結果を出し、自己ベストも記録する
+  Game.prototype.finishRun = function () {
+    if (this.state !== STATE.PAUSED && this.state !== STATE.PLAYING) return false;
+    this.recordResult(null, 'quit');
+    this.particles.length = 0;
+    this.showResult();
+    return true;
   };
 
   // 画面のクリック。ラインモードで、止まっているコイルの工程をクリックしたとき作業が進む
@@ -386,16 +419,26 @@
   Game.prototype.triggerGameOver = function (hitCoil, x, y) {
     if (this.state !== STATE.PLAYING) return;
     var g = this.config.gameOver;
-    var isLine = this.mode === 'line';
     this.state = STATE.DYING;
-    this.player.alive = isLine; // ラインモードではプレイヤーではなくラインが止まる
+    this.player.alive = this.mode === 'line'; // ラインモードではプレイヤーではなくラインが止まる
     this.deathTimer = 0;
+    this.recordResult(hitCoil, 'over');
 
+    this.spawnExplosion(x === undefined ? this.player.x : x, y === undefined ? this.player.y : y, g.particleCount);
+    this.flash = 1;
+    this.shake = g.shakeTime;
+    if (this.ui) this.ui.showDying(this.lastResult);
+  };
+
+  // 結果をまとめて、自己ベストを記録する。reason: 'over'（ゲームオーバー）/ 'quit'（途中で終了）
+  Game.prototype.recordResult = function (hitCoil, reason) {
+    var isLine = this.mode === 'line';
     var store = this.storeFor(this.mode);
     var finalScore = isLine ? this.line.score : Math.floor(this.score);
     var isNewBest = store.submit(finalScore);
     this.lastResult = {
       mode: this.mode,
+      reason: reason,
       score: finalScore,
       time: this.time,
       shipped: isLine ? this.line.shipped : 0,
@@ -403,11 +446,7 @@
       isNewBest: isNewBest,
       hitCoilId: hitCoil ? hitCoil.id : null
     };
-
-    this.spawnExplosion(x === undefined ? this.player.x : x, y === undefined ? this.player.y : y, g.particleCount);
-    this.flash = 1;
-    this.shake = g.shakeTime;
-    if (this.ui) this.ui.showDying(this.lastResult);
+    return this.lastResult;
   };
 
   Game.prototype.showResult = function () {

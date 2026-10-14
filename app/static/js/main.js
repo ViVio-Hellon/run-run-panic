@@ -63,7 +63,16 @@
       game.click(e.clientX - rect.left, e.clientY - rect.top);
     });
 
+    // Esc（または P）で一時停止・再開
+    root.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (game.togglePause()) e.preventDefault();
+      }
+    });
+
     doc.addEventListener('visibilitychange', function () {
+      // 別のタブに切り替えたら止めておく（戻ったときにいきなりやられないように）
+      if (doc.visibilityState === 'hidden') game.pause();
       game.resetFrameClock();
     });
 
@@ -76,6 +85,15 @@
       },
       onTitle: function () {
         game.goToTitle();
+      },
+      onPause: function () {
+        game.pause();
+      },
+      onResume: function () {
+        game.resume();
+      },
+      onFinish: function () {
+        game.finishRun();
       }
     });
 

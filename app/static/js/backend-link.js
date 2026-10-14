@@ -9,6 +9,7 @@
  *   裏に回った   … 別のタブ・最小化。ブラウザーがタイマーを間引いても落とされないよう伝える
  *   閉じた       … sendBeacon で伝える。サーバーは猶予の後、画面が無ければ停止する
  *   接続の確認   … 心拍が2回続けて届かなければ、画面の下に帯を出して再接続・再読み込みを示す
+ *   アプリを終了 … タイトル画面のボタンで、バックエンドに正常終了を頼む（stop.bat と同じ止め方）
  */
 (function (root) {
   'use strict';
@@ -98,6 +99,7 @@
   }
 
   function beat() {
+    if (state === 'closed') return Promise.resolve();
     lastTick = Date.now();
     return root.fetch('/api/alive', {
       method: 'POST',
@@ -113,6 +115,7 @@
       misses = 0;
       if (state !== 'online') show('online');
     }).catch(function () {
+      if (state === 'closed') return;
       misses++;
       if (misses >= MISSES_BEFORE_OFFLINE && state !== 'restarted') show('offline');
     });
@@ -133,6 +136,41 @@
     beat();
   }
 
+  // ---------- アプリを終了 ----------
+  function quitApp(button) {
+    button.disabled = true;
+    root.fetch('/api/shutdown', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-App-Token': token },
+      body: JSON.stringify({ token: token, reason: '画面の「アプリを終了」' })
+    }).then(function (res) {
+      return res.json().then(function (body) {
+        if (!res.ok || !body.stopped) throw new Error('stop refused');
+      });
+    }).then(function () {
+      state = 'closed';
+      if (timer) clearInterval(timer);
+      if (banner) banner.hidden = true;
+      var title = doc.getElementById('title-screen');
+      var closed = doc.getElementById('closed-screen');
+      if (title) title.hidden = true;
+      if (closed) closed.hidden = false;
+      doc.body.setAttribute('data-link', 'closed');
+    }).catch(function () {
+      button.disabled = false;
+      show('offline');
+    });
+  }
+
+  var quitButton = doc.getElementById('quit-app-button');
+  if (quitButton) {
+    quitButton.hidden = false;
+    quitButton.addEventListener('click', function () {
+      quitApp(quitButton);
+    });
+  }
+
   // ---------- 開始 ----------
   root.fetch('/api/health', { cache: 'no-store' })
     .then(function (res) { return res.json(); })
@@ -150,6 +188,7 @@
     else beacon({ visible: false });
   });
   root.addEventListener('pagehide', function (e) {
+    if (state === 'closed') return;
     // 戻る/進むの控えに入るだけなら閉じたのではない
     if (e.persisted) beacon({ visible: false });
     else beacon({ leaving: true });

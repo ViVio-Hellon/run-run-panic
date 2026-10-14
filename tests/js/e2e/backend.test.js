@@ -175,3 +175,23 @@ test('B2. バックエンドが止まると帯で知らせ、起動し直すと�
   await context.close();
   assert.equal(await exitedWithin(again, 8000), true);
 });
+
+test('B3. タイトルの「アプリを終了」でバックエンドが止まる', async () => {
+  const child = await startBackend();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const { page, problems } = await openPage(context);
+  await page.waitForFunction(() => window.DodgeChaos.backendLink.state() === 'online');
+  assert.ok(await page.isVisible('#quit-app-button'));
+  await page.click('#quit-app-button');
+  await page.waitForSelector('#closed-screen', { state: 'visible' });
+  assert.equal(await page.isVisible('#title-screen'), false);
+  assert.equal(await exitedWithin(child, 8000), true, 'バックエンドが止まらない');
+  assert.equal(await child.exited, 0);
+  assert.equal(fs.existsSync(path.join(tmp, 'local', 'runtime', 'instance.json')), false);
+  // 止めた後に「接続が切れました」の帯は出さない
+  await page.waitForTimeout(2500);
+  assert.equal(await page.isVisible('.link-banner'), false);
+  await page.screenshot({ path: path.join(SHOTS, 'B3-closed.png') });
+  assert.deepEqual(problems, []);
+  await context.close();
+});

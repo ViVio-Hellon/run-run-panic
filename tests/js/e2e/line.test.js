@@ -214,3 +214,38 @@ test('L5. 敵が出ている状態でも重くならない', async () => {
   assert.deepEqual(problems, []);
   await context.close();
 });
+
+test('L6. Esc で一時停止し、「終了して結果を見る」で途中終了できる', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const { page, problems } = await open(context);
+  // バックエンド無しで開いたときは「アプリを終了」ボタンを出さない
+  assert.equal(await page.isVisible('#quit-app-button'), false);
+  await startLine(page);
+  await page.evaluate(() => (window.DodgeChaos.game.line.score = 40));
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => window.DodgeChaos.game.state), 'paused');
+  assert.ok(await page.isVisible('#pause-screen'));
+  const t1 = await page.evaluate(() => window.DodgeChaos.game.time);
+  await page.mouse.move(200, 200, { steps: 5 });
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(() => window.DodgeChaos.game.time), t1, '止まっていない');
+  await page.screenshot({ path: path.join(SHOTS, 'L6-pause.png') });
+  // Esc で再開、もう一度止めて途中終了
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => window.DodgeChaos.game.state), 'playing');
+  assert.equal(await page.isVisible('#pause-screen'), false);
+  await page.click('#pause-button');
+  assert.equal(await page.evaluate(() => window.DodgeChaos.game.state), 'paused');
+  await page.click('#finish-button');
+  await page.waitForFunction(() => window.DodgeChaos.game.state === 'gameover');
+  assert.equal((await page.textContent('#gameover-title')).trim(), 'FINISH');
+  assert.equal(await page.textContent('#result-score'), '40');
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), LINE_KEY), '40');
+  await page.waitForFunction(() => !document.getElementById('title-button').disabled);
+  await page.click('#title-button');
+  await page.waitForFunction(() => window.DodgeChaos.game.state === 'title');
+  assert.equal(await page.textContent('#title-line-best'), '40');
+  assert.deepEqual(problems, []);
+  await context.close();
+});

@@ -38,6 +38,10 @@
       newRecord: $('new-record'),
       startButton: $('start-button'),
       retryButton: $('retry-button'),
+      pause: $('pause-screen'),
+      pauseButton: $('pause-button'),
+      resumeButton: $('resume-button'),
+      finishButton: $('finish-button'),
       titleButton: $('title-button')
     };
     this.hudCache = { score: -1, time: '', best: -1, shipped: -1, lives: -1 };
@@ -54,6 +58,17 @@
     if (el.lineButton) {
       el.lineButton.addEventListener('click', function () {
         handlers.onStart('line');
+      });
+    }
+    if (el.pauseButton) {
+      el.pauseButton.addEventListener('click', function () {
+        handlers.onPause();
+      });
+      el.resumeButton.addEventListener('click', function () {
+        handlers.onResume();
+      });
+      el.finishButton.addEventListener('click', function () {
+        handlers.onFinish();
       });
     }
     el.retryButton.addEventListener('click', function () {
@@ -141,6 +156,20 @@
     }
   };
 
+  UI.prototype.showPause = function () {
+    if (!this.el.pause) return;
+    this.el.pause.hidden = false;
+    this.setState('paused');
+    if (this.el.resumeButton.focus) this.el.resumeButton.focus();
+  };
+
+  UI.prototype.hidePause = function () {
+    if (!this.el.pause) return;
+    this.el.pause.hidden = true;
+    this.setState('playing');
+    if (this.doc.activeElement && this.doc.activeElement.blur) this.doc.activeElement.blur();
+  };
+
   UI.prototype.setLineHint = function (visible) {
     if (!this.el.lineHint || visible === this.hintVisible) return;
     this.hintVisible = visible;
@@ -159,7 +188,11 @@
     el.resultScore.textContent = String(result.score);
     el.resultTime.textContent = formatTime(result.time);
     if (el.resultShipped) el.resultShipped.textContent = String(result.shipped || 0);
-    if (el.gameOverTitle) el.gameOverTitle.textContent = result.mode === 'line' ? 'LINE STOP' : 'GAME OVER';
+    if (el.gameOverTitle) {
+      el.gameOverTitle.textContent = result.reason === 'quit' ? 'FINISH' : result.mode === 'line' ? 'LINE STOP' : 'GAME OVER';
+    }
+    if (el.pause) el.pause.hidden = true;
+    this.setLineHint(false);
     this.setMode(result.mode);
     el.resultBest.textContent = String(result.best);
     el.newRecord.hidden = !result.isNewBest;

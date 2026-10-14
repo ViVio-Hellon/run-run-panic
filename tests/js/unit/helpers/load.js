@@ -47,6 +47,8 @@ function createUiSpy() {
     showGameOver: record('showGameOver'),
     updateLineHud: record('updateLineHud'),
     setLineHint: record('setLineHint'),
+    showPause: record('showPause'),
+    hidePause: record('hidePause'),
     setResultButtonsEnabled: record('setResultButtonsEnabled')
   };
 }

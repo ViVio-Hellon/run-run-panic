@@ -41,6 +41,7 @@
         <div class="hud-item hud-item--best">
           <span class="hud-label">BEST</span>
           <span id="hud-best" class="hud-value">0</span>
+          <button id="pause-button" class="hud-pause" type="button" title="一時停止（Esc）">II 一時停止</button>
         </div>
       </div>
 
@@ -65,11 +66,33 @@
             </div>
           </div>
           <ul class="howto">
+            <li>途中でやめるときは <b>Esc</b> キー（または右上の「一時停止」）→「終了して結果を見る」</li>
             <li>マウスを動かすとプレイヤーが追従します</li>
             <li><b>GAME START</b>：コイルに触れるとゲームオーバー。長く生き残るほどスコアが伸びます</li>
             <li><b>PACKING LINE</b>：止まった工程をクリック（①緑 1周 → ②黄 計量 → ③黒 吊り上げ → ④赤 出荷）。
               飛んでくるコイルには自分から当たって壊し、ラインのコイルを守ります</li>
           </ul>
+          <button id="quit-app-button" class="quit-app-button" type="button" hidden>アプリを終了</button>
+        </div>
+      </section>
+
+      <!-- 一時停止 -->
+      <section id="pause-screen" class="screen screen--pause" aria-labelledby="pause-title" hidden>
+        <div class="panel">
+          <h2 id="pause-title" class="pause-title">PAUSE</h2>
+          <div class="button-row">
+            <button id="resume-button" class="neon-button neon-button--primary" type="button">再開</button>
+            <button id="finish-button" class="neon-button" type="button">終了して結果を見る</button>
+          </div>
+          <p class="pause-note">Esc キーでも再開できます。終了したときも、そこまでのスコアを自己ベストとして記録します。</p>
+        </div>
+      </section>
+
+      <!-- アプリを終了した後（Python のバックエンドから起動したときだけ） -->
+      <section id="closed-screen" class="screen screen--closed" aria-labelledby="closed-title" hidden>
+        <div class="panel">
+          <h2 id="closed-title" class="pause-title">終了しました</h2>
+          <p class="pause-note">このタブを閉じてください。もう一度遊ぶときは Start.vbs から起動します。</p>
         </div>
       </section>
 
