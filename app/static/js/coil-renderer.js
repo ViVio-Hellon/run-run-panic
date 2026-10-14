@@ -43,6 +43,13 @@
     this.cache.clear();
   };
 
+  // 差し色。数字は敵のコイル（config.coil.palettes）、'ally' は梱包ラインを流れる守る側のコイル
+  CoilRenderer.prototype.paletteRgb = function (paletteIndex) {
+    var cfg = this.config.coil;
+    if (paletteIndex === 'ally') return cfg.allyPalette.rgb;
+    return (cfg.palettes[paletteIndex] || cfg.palettes[0]).rgb;
+  };
+
   CoilRenderer.prototype.getSprite = function (r, paletteIndex) {
     var key = r + '|' + paletteIndex;
     var sprite = this.cache.get(key);
@@ -62,7 +69,7 @@
 
   CoilRenderer.prototype.buildSprite = function (r, paletteIndex) {
     var cfg = this.config.coil;
-    var accent = cfg.palettes[paletteIndex].rgb;
+    var accent = this.paletteRgb(paletteIndex);
     var dpr = this.dpr;
     var hole = r * cfg.holeRatio;
     var dx = r * cfg.depthX;
@@ -215,7 +222,7 @@
     spiral(0.7, 'rgba(255,255,255,0.13)', 0.6);
 
     // サイズごとに決まった模様になるよう固定シードの乱数を使う
-    var rng = U.createRng(r * 7919 + paletteIndex * 104729);
+    var rng = U.createRng(r * 7919 + (typeof paletteIndex === 'number' ? paletteIndex : 7) * 104729);
     for (var ring = 0; ring < 4; ring++) {
       b.strokeStyle = 'rgba(255,255,255,' + (0.08 + rng() * 0.1).toFixed(3) + ')';
       b.lineWidth = 0.6 + rng() * 0.8;
@@ -331,7 +338,7 @@
     var trail = this.config.coil.trailTime;
     var tx = coil.x - coil.vx * trail;
     var ty = coil.y - coil.vy * trail;
-    var rgb = this.config.coil.palettes[coil.palette].rgb;
+    var rgb = this.paletteRgb(coil.palette);
     var grad = ctx.createLinearGradient(tx, ty, coil.x, coil.y);
     grad.addColorStop(0, U.rgba(rgb, 0));
     grad.addColorStop(1, U.rgba(rgb, 0.2));

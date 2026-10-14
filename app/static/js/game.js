@@ -1,9 +1,13 @@
 /*
  * DODGE CHAOS - ゲーム本体（状態管理・更新・当たり判定・スコア）
  *
- * 状態遷移:
- *   title --(GAME START)--> playing --(接触)--> dying --(演出後)--> gameover
- *   gameover --(RETRY)--> playing / gameover --(TITLE)--> title
+ * モード:
+ *   dodge … コイルをよけて生き残る（GAME START）
+ *   line  … コイル梱包ラインを守って出荷する（PACKING LINE / line-mode.js）
+ *
+ * 状態遷移（どちらのモードも共通）:
+ *   title --(開始ボタン)--> playing --(終了条件)--> dying --(演出後)--> gameover
+ *   gameover --(RETRY: 同じモード)--> playing / gameover --(TITLE)--> title
  *
  * アニメーションループは requestAnimationFrame 1本だけで、状態に関係なく
  * 起動は一度きり（startLoop を何度呼んでも重複しない）。
@@ -25,13 +29,14 @@
 
   /*
    * options: {
-   *   width, height, store (HighScoreStore), renderer, ui,
+   *   width, height, store (よけるモードの HighScoreStore), lineStore (ラインモード用), renderer, ui,
    *   rng, requestFrame, cancelFrame, config
    * }
    */
   function Game(options) {
     var cfg = (this.config = options.config || DC.CONFIG);
     this.store = options.store;
+    this.lineStore = options.lineStore || new DC.HighScoreStore(null, cfg.line.storageKey);
     this.renderer = options.renderer || null;
     this.ui = options.ui || null;
     this.rng = options.rng || Math.random;
@@ -43,6 +48,7 @@
     this.height = options.height || 600;
 
     this.state = STATE.TITLE;
+    this.mode = 'dodge';
     this.clock = 0; // 起動からの経過秒（背景などの演出用）
     this.pointer = { x: this.width / 2, y: this.height / 2, known: false };
     this.player = {
@@ -66,6 +72,7 @@
     this.lastResult = null;
     this.difficulty = DC.getDifficulty(0, cfg.difficulty);
     this.stats = { runs: 0, spawned: 0, frames: 0 };
+    this.line = DC.LineMode ? new DC.LineMode(this) : null;
 
     this.loopRunning = false;
     this.frameId = null;
@@ -153,17 +160,41 @@
     return this.state === STATE.GAMEOVER && this.lockTimer <= 0;
   };
 
-  Game.prototype.startGame = function () {
+  // mode を省略すると前回と同じモード（RETRY）
+  Game.prototype.startGame = function (mode) {
     if (!this.canStart()) return false;
+    if (mode === 'line' && this.line) this.mode = 'line';
+    else if (mode === 'dodge') this.mode = 'dodge';
     this.resetRun();
     this.state = STATE.PLAYING;
     this.player.alive = true;
     this.stats.runs++;
     if (this.ui) {
-      this.ui.showPlaying();
-      this.ui.updateHud(0, 0, this.store.best);
+      this.ui.showPlaying(this.mode);
+      this.updateHud();
     }
     return true;
+  };
+
+  Game.prototype.storeFor = function (mode) {
+    return mode === 'line' ? this.lineStore : this.store;
+  };
+
+  Game.prototype.updateHud = function () {
+    if (!this.ui) return;
+    if (this.mode === 'line') {
+      var line = this.line;
+      this.ui.updateLineHud(line.score, line.shipped, line.lives, Math.max(this.lineStore.best, line.score));
+      if (this.ui.setLineHint) this.ui.setLineHint(line.time < 10);
+    } else {
+      this.ui.updateHud(Math.floor(this.score), this.time, Math.max(this.store.best, Math.floor(this.score)));
+    }
+  };
+
+  // 画面のクリック。ラインモードで、止まっているコイルの工程をクリックしたとき作業が進む
+  Game.prototype.click = function (x, y) {
+    if (this.state !== STATE.PLAYING || this.mode !== 'line') return false;
+    return this.line.click(x, y);
   };
 
   Game.prototype.goToTitle = function () {
@@ -175,7 +206,7 @@
     this.player.trail.length = 0;
     this.flash = 0;
     this.shake = 0;
-    if (this.ui) this.ui.showTitle(this.store.best);
+    if (this.ui) this.ui.showTitle(this.store.best, this.lineStore.best);
     return true;
   };
 
@@ -194,6 +225,7 @@
     this.lastResult = null;
     this.difficulty = DC.getDifficulty(0, this.config.difficulty);
     this.spawner.reset();
+    if (this.line) this.line.reset();
 
     p.x = this.pointer.known ? this.pointer.x : this.width / 2;
     p.y = this.pointer.known ? this.pointer.y : this.height / 2;
@@ -216,12 +248,13 @@
       var steps = Math.max(1, Math.ceil(dt / this.config.maxSubStep));
       var h = dt / steps;
       for (var i = 0; i < steps && this.state === STATE.PLAYING; i++) {
-        this.stepPlaying(h);
+        if (this.mode === 'line') this.line.step(h);
+        else this.stepPlaying(h);
       }
       this.pushTrail();
-      if (this.state === STATE.PLAYING && this.ui) {
-        this.ui.updateHud(Math.floor(this.score), this.time, Math.max(this.store.best, Math.floor(this.score)));
-      }
+      // ラインモードでは、敵を壊したときの火花などがプレイ中にも出る
+      this.updateEffects(dt);
+      if (this.state === STATE.PLAYING) this.updateHud();
     } else if (this.state === STATE.DYING) {
       this.updateEffects(dt);
       this.deathTimer += dt;
@@ -349,24 +382,29 @@
     return null;
   };
 
-  Game.prototype.triggerGameOver = function (hitCoil) {
+  // x, y: 爆発させる位置（省略時はプレイヤーの位置）
+  Game.prototype.triggerGameOver = function (hitCoil, x, y) {
     if (this.state !== STATE.PLAYING) return;
     var g = this.config.gameOver;
+    var isLine = this.mode === 'line';
     this.state = STATE.DYING;
-    this.player.alive = false;
+    this.player.alive = isLine; // ラインモードではプレイヤーではなくラインが止まる
     this.deathTimer = 0;
 
-    var finalScore = Math.floor(this.score);
-    var isNewBest = this.store.submit(finalScore);
+    var store = this.storeFor(this.mode);
+    var finalScore = isLine ? this.line.score : Math.floor(this.score);
+    var isNewBest = store.submit(finalScore);
     this.lastResult = {
+      mode: this.mode,
       score: finalScore,
       time: this.time,
-      best: this.store.best,
+      shipped: isLine ? this.line.shipped : 0,
+      best: store.best,
       isNewBest: isNewBest,
       hitCoilId: hitCoil ? hitCoil.id : null
     };
 
-    this.spawnExplosion(this.player.x, this.player.y, g.particleCount);
+    this.spawnExplosion(x === undefined ? this.player.x : x, y === undefined ? this.player.y : y, g.particleCount);
     this.flash = 1;
     this.shake = g.shakeTime;
     if (this.ui) this.ui.showDying(this.lastResult);
@@ -385,12 +423,15 @@
   // 演出
   // ---------------------------------------------------------------------
 
-  Game.prototype.spawnExplosion = function (x, y, count) {
+  // palette: [主な色, 2番目, 3番目]（省略時はプレイヤーの色）/ power: 速さと寿命の倍率
+  Game.prototype.spawnExplosion = function (x, y, count, palette, power) {
     var colors = this.config.colors;
+    var pal = palette || [colors.cyan, [255, 255, 255], colors.magenta];
+    var k = power || 1;
     for (var i = 0; i < count; i++) {
       var a = this.rng() * Math.PI * 2;
-      var s = U.randRange(this.rng, 80, 520);
-      var life = U.randRange(this.rng, 0.45, 1.1);
+      var s = U.randRange(this.rng, 80, 520) * k;
+      var life = U.randRange(this.rng, 0.45, 1.1) * (0.5 + 0.5 * k);
       var roll = this.rng();
       this.particles.push({
         x: x,
@@ -400,9 +441,11 @@
         life: life,
         maxLife: life,
         size: U.randRange(this.rng, 1.2, 2.6),
-        color: roll < 0.55 ? colors.cyan : roll < 0.8 ? [255, 255, 255] : colors.magenta
+        color: roll < 0.55 ? pal[0] : roll < 0.8 ? pal[1] : pal[2]
       });
     }
+    // 粒が増えすぎないよう、古いものから捨てる
+    if (this.particles.length > 400) this.particles.splice(0, this.particles.length - 400);
   };
 
   Game.prototype.updateEffects = function (dt) {

@@ -61,6 +61,48 @@
         { name: 'magenta', rgb: [255, 43, 214] },
         { name: 'rose', rgb: [255, 70, 120] },
         { name: 'amber', rgb: [255, 150, 50] }
+      ],
+      // 梱包ラインを流れる「守る側」のコイルの差し色（敵と見分けるため青系）
+      allyPalette: { name: 'ally', rgb: [90, 170, 255] }
+    },
+
+    // コイル梱包ライン（PACKING LINE モード）
+    line: {
+      storageKey: 'dodge-chaos.line-best.v1',
+      lives: 3, // ラインのコイルがこの回数やられたら終了
+      lineY: 0.58, // ラインの高さ（画面の高さに対する位置）
+      bandRatio: 0.13, // ラインの幅（画面の高さに対する比率）
+      bandMin: 60,
+      bandMax: 100,
+      productRadiusRatio: 0.4, // ラインのコイルの半径（ラインの幅に対する比率）
+      gapRatio: 2.6, // 前のコイルとの最小間隔（半径に対する比率）
+      speedRatio: 0.07, // ラインの速さ = 画面の幅 × この値（px/秒）
+      speedMin: 60,
+      speedMax: 110,
+      liftRatio: 1.1, // クレーンで吊り上げる高さ（半径に対する比率）
+      interceptRadius: 18, // プレイヤーが敵のコイルを壊せる範囲
+      maxProducts: 6,
+      firstProductDelay: 0.5,
+      firstEnemyDelay: 4,
+      score: { ship: 100, destroy: 10 },
+      // 工程（右から左へ流れる順）。u は画面の幅に対する位置
+      stations: [
+        { key: 'wrap', label: '1周', u: 0.7, workTime: 1.0, rgb: [70, 230, 120] },
+        { key: 'weigh', label: '計量', u: 0.55, workTime: 0.7, rgb: [255, 196, 0] },
+        { key: 'crane', label: '吊り上げ', u: 0.37, workTime: 1.3, rgb: [210, 216, 230] },
+        { key: 'ship', label: '出荷', u: 0.17, workTime: 0, rgb: [255, 50, 70] }
+      ],
+      weightMin: 8,
+      weightMax: 25,
+      // 難易度（この間を直線で補間）。enemyInterval: 敵の出現間隔(秒) / enemySpeed: 速度倍率
+      //   maxEnemies: 同時に飛んでくる数の上限 / productInterval: ラインにコイルが入る間隔(秒)
+      keyframes: [
+        { t: 0, enemyInterval: 2.6, enemySpeed: 0.7, maxEnemies: 3, productInterval: 7 },
+        { t: 30, enemyInterval: 1.9, enemySpeed: 0.8, maxEnemies: 5, productInterval: 6.2 },
+        { t: 60, enemyInterval: 1.4, enemySpeed: 0.92, maxEnemies: 7, productInterval: 5.4 },
+        { t: 120, enemyInterval: 1.0, enemySpeed: 1.05, maxEnemies: 9, productInterval: 4.6 },
+        { t: 180, enemyInterval: 0.8, enemySpeed: 1.15, maxEnemies: 11, productInterval: 4.0 },
+        { t: 240, enemyInterval: 0.7, enemySpeed: 1.2, maxEnemies: 12, productInterval: 3.6 }
       ]
     },
 

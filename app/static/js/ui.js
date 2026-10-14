@@ -22,6 +22,13 @@
       gameOver: $('gameover-screen'),
       hud: $('hud'),
       titleBest: $('title-best'),
+      titleLineBest: $('title-line-best'),
+      hudShipped: $('hud-shipped'),
+      hudLives: $('hud-lives'),
+      resultShipped: $('result-shipped'),
+      gameOverTitle: $('gameover-title'),
+      lineHint: $('line-hint'),
+      lineButton: $('line-button'),
       hudScore: $('hud-score'),
       hudTime: $('hud-time'),
       hudBest: $('hud-best'),
@@ -33,7 +40,8 @@
       retryButton: $('retry-button'),
       titleButton: $('title-button')
     };
-    this.hudCache = { score: -1, time: '', best: -1 };
+    this.hudCache = { score: -1, time: '', best: -1, shipped: -1, lives: -1 };
+    this.hintVisible = false;
   }
 
   UI.formatTime = formatTime;
@@ -41,8 +49,13 @@
   UI.prototype.bind = function (handlers) {
     var el = this.el;
     el.startButton.addEventListener('click', function () {
-      handlers.onStart();
+      handlers.onStart('dodge');
     });
+    if (el.lineButton) {
+      el.lineButton.addEventListener('click', function () {
+        handlers.onStart('line');
+      });
+    }
     el.retryButton.addEventListener('click', function () {
       handlers.onRetry();
     });
@@ -55,19 +68,26 @@
     this.body.setAttribute('data-state', state);
   };
 
-  UI.prototype.showTitle = function (best) {
+  UI.prototype.setMode = function (mode) {
+    this.body.setAttribute('data-mode', mode === 'line' ? 'line' : 'dodge');
+  };
+
+  UI.prototype.showTitle = function (best, lineBest) {
     this.el.titleBest.textContent = String(best);
+    if (this.el.titleLineBest) this.el.titleLineBest.textContent = String(lineBest || 0);
+    this.setLineHint(false);
     this.el.title.hidden = false;
     this.el.gameOver.hidden = true;
     this.el.hud.hidden = true;
     this.setState('title');
   };
 
-  UI.prototype.showPlaying = function () {
+  UI.prototype.showPlaying = function (mode) {
+    this.setMode(mode);
     this.el.title.hidden = true;
     this.el.gameOver.hidden = true;
     this.el.hud.hidden = false;
-    this.hudCache = { score: -1, time: '', best: -1 };
+    this.hudCache = { score: -1, time: '', best: -1, shipped: -1, lives: -1 };
     this.setState('playing');
     // ボタンにフォーカスが残っているとキー入力で誤操作するので外す
     if (this.doc.activeElement && this.doc.activeElement.blur) this.doc.activeElement.blur();
@@ -92,8 +112,45 @@
   };
 
   // 接触直後（爆発演出中）。スコア表示を確定値にそろえる
+  // ラインモードの表示（得点・出荷数・ラインの残り）
+  UI.prototype.updateLineHud = function (score, shipped, lives, best) {
+    var c = this.hudCache;
+    var el = this.el;
+    if (score !== c.score) {
+      c.score = score;
+      el.hudScore.textContent = String(score);
+    }
+    if (shipped !== c.shipped) {
+      c.shipped = shipped;
+      el.hudShipped.textContent = String(shipped);
+    }
+    if (lives !== c.lives) {
+      c.lives = lives;
+      var total = (root.DodgeChaos.CONFIG.line || {}).lives || 3;
+      el.hudLives.textContent = '';
+      for (var i = 0; i < total; i++) {
+        var dot = this.doc.createElement('i');
+        dot.className = 'hud-life' + (i < lives ? '' : ' hud-life--lost');
+        el.hudLives.appendChild(dot);
+      }
+      el.hudLives.setAttribute('aria-label', '残り ' + lives);
+    }
+    if (best !== c.best) {
+      c.best = best;
+      el.hudBest.textContent = String(best);
+    }
+  };
+
+  UI.prototype.setLineHint = function (visible) {
+    if (!this.el.lineHint || visible === this.hintVisible) return;
+    this.hintVisible = visible;
+    this.el.lineHint.hidden = !visible;
+  };
+
   UI.prototype.showDying = function (result) {
-    this.updateHud(result.score, result.time, result.best);
+    if (result.mode === 'line') this.updateLineHud(result.score, result.shipped, 0, result.best);
+    else this.updateHud(result.score, result.time, result.best);
+    this.setLineHint(false);
     this.setState('dying');
   };
 
@@ -101,6 +158,9 @@
     var el = this.el;
     el.resultScore.textContent = String(result.score);
     el.resultTime.textContent = formatTime(result.time);
+    if (el.resultShipped) el.resultShipped.textContent = String(result.shipped || 0);
+    if (el.gameOverTitle) el.gameOverTitle.textContent = result.mode === 'line' ? 'LINE STOP' : 'GAME OVER';
+    this.setMode(result.mode);
     el.resultBest.textContent = String(result.best);
     el.newRecord.hidden = !result.isNewBest;
     el.hud.hidden = true;

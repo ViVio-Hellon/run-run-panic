@@ -16,6 +16,7 @@
     this.ctx = canvas.getContext('2d');
     this.config = config || DC.CONFIG;
     this.coils = new DC.CoilRenderer(this.config);
+    this.line = DC.LineRenderer ? new DC.LineRenderer(this.config.line, this.coils) : null;
     this.width = 1;
     this.height = 1;
     this.dpr = 1;
@@ -130,9 +131,12 @@
     if (game.state === 'title') {
       this.drawDecor(ctx, game.clock);
     } else {
+      var lineMode = game.mode === 'line' && game.line && this.line;
+      if (lineMode) this.line.draw(ctx, game.line, game.clock);
       this.drawCoils(ctx, game.coils);
       if (game.player.alive) this.drawPlayer(ctx, game.player, game.clock);
       this.drawParticles(ctx, game.particles);
+      if (lineMode) this.line.drawPopups(ctx, game.line);
     }
 
     if (game.flash > 0) {

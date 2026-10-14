@@ -435,3 +435,137 @@ body[data-state='playing'] * {
   background: var(--magenta);
   outline: none;
 }
+
+/* ---------- モード（よける / 梱包ライン） ---------- */
+
+body[data-mode='dodge'] .only-line,
+body[data-mode='line'] .only-dodge {
+  display: none !important;
+}
+
+.mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 22px;
+  width: 100%;
+}
+
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mode-desc {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.mode-card .best-line {
+  font-size: 13px;
+}
+
+.neon-button.neon-button--line {
+  font-size: 20px;
+  color: #6dff9c;
+  border-color: #46e678;
+  box-shadow: 0 0 10px rgba(70, 230, 120, 0.45), inset 0 0 10px rgba(70, 230, 120, 0.2);
+  text-shadow: 0 0 8px rgba(70, 230, 120, 0.9);
+}
+
+.neon-button.neon-button--line:hover:not(:disabled),
+.neon-button.neon-button--line:focus-visible {
+  color: #03140a;
+  background: #46e678;
+  box-shadow: 0 0 18px rgba(70, 230, 120, 0.9), 0 0 42px rgba(70, 230, 120, 0.45);
+  text-shadow: none;
+}
+
+.howto b {
+  color: var(--text);
+}
+
+/* ラインモードの HUD */
+.hud-item--line {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 26px;
+}
+
+.hud-pair {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.hud-lives {
+  display: flex;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.hud-life {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid #5aaaff;
+  box-shadow: 0 0 8px rgba(90, 170, 255, 0.8);
+}
+
+.hud-life--lost {
+  border-color: rgba(143, 163, 199, 0.3);
+  box-shadow: none;
+}
+
+/* ラインモードの操作説明 */
+.line-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  width: min(820px, calc(100% - 32px));
+  padding: 10px 16px;
+  transform: translateX(-50%);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--text);
+  background: rgba(6, 10, 30, 0.82);
+  border: 1px solid rgba(120, 190, 255, 0.45);
+  border-radius: 8px;
+  pointer-events: none;
+  animation: screen-in 0.4s ease-out;
+}
+
+.line-hint__guard {
+  color: var(--muted);
+}
+
+.c-green {
+  color: #6dff9c;
+}
+
+.c-yellow {
+  color: #ffd84a;
+}
+
+.c-crane {
+  color: #d2d8e6;
+}
+
+.c-red {
+  color: #ff6b7d;
+}
+
+/* ラインモードの結果画面：明るいラインの線が結果の文字に重ならないよう、背景を濃くする */
+body[data-mode='line'] .screen--gameover {
+  background: radial-gradient(ellipse at center, rgba(10, 4, 22, 0.9) 0%, rgba(2, 3, 10, 0.95) 100%);
+}

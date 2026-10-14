@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 const JS_DIR = 'app/static/js';
-const LOGIC_FILES = ['config.js', 'utils.js', 'storage.js', 'difficulty.js', 'spawner.js', 'game.js'].map(
+const LOGIC_FILES = ['config.js', 'utils.js', 'storage.js', 'difficulty.js', 'spawner.js', 'line-mode.js', 'game.js'].map(
   (f) => `${JS_DIR}/${f}`
 );
 
@@ -45,6 +45,8 @@ function createUiSpy() {
     updateHud: record('updateHud'),
     showDying: record('showDying'),
     showGameOver: record('showGameOver'),
+    updateLineHud: record('updateLineHud'),
+    setLineHint: record('setLineHint'),
     setResultButtonsEnabled: record('setResultButtonsEnabled')
   };
 }
@@ -72,13 +74,17 @@ function createFrameQueue() {
 
 function createGame(DC, options) {
   const opts = options || {};
-  const store = new DC.HighScoreStore(opts.storage || createMemoryStorage(), DC.CONFIG.storageKey);
+  const storage = opts.storage || createMemoryStorage();
+  const store = new DC.HighScoreStore(storage, DC.CONFIG.storageKey);
   store.load();
+  const lineStore = new DC.HighScoreStore(storage, DC.CONFIG.line.storageKey);
+  lineStore.load();
   const ui = opts.ui || createUiSpy();
   const frames = opts.frames || createFrameQueue();
   const game = new DC.Game({
     config: DC.CONFIG,
     store,
+    lineStore,
     ui,
     width: opts.width || 1280,
     height: opts.height || 720,
@@ -86,7 +92,7 @@ function createGame(DC, options) {
     requestFrame: frames.request,
     cancelFrame: frames.cancel
   });
-  return { game, store, ui, frames };
+  return { game, store, lineStore, ui, frames };
 }
 
 // 一定のフレーム間隔で指定秒数だけ update を呼ぶ

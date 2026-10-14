@@ -13,8 +13,11 @@
     var canvas = doc.getElementById('game-canvas');
     var renderer = new DC.Renderer(canvas, cfg);
     var ui = new DC.UI(doc);
-    var store = new DC.HighScoreStore(DC.getDefaultStorage(), cfg.storageKey);
+    var storage = DC.getDefaultStorage();
+    var store = new DC.HighScoreStore(storage, cfg.storageKey);
     store.load();
+    var lineStore = new DC.HighScoreStore(storage, cfg.line.storageKey);
+    lineStore.load();
 
     if (root.matchMedia) {
       renderer.reducedMotion = root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,6 +26,7 @@
     var game = new DC.Game({
       config: cfg,
       store: store,
+      lineStore: lineStore,
       renderer: renderer,
       ui: ui,
       width: root.innerWidth,
@@ -51,13 +55,21 @@
       { passive: true }
     );
 
+    // ラインモードで工程をクリックする（左ボタンを押した瞬間に反応させる）
+    root.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      var rect = canvas.getBoundingClientRect();
+      game.setPointer(e.clientX - rect.left, e.clientY - rect.top);
+      game.click(e.clientX - rect.left, e.clientY - rect.top);
+    });
+
     doc.addEventListener('visibilitychange', function () {
       game.resetFrameClock();
     });
 
     ui.bind({
-      onStart: function () {
-        game.startGame();
+      onStart: function (mode) {
+        game.startGame(mode);
       },
       onRetry: function () {
         game.startGame();
@@ -67,7 +79,7 @@
       }
     });
 
-    ui.showTitle(store.best);
+    ui.showTitle(store.best, lineStore.best);
     game.startLoop();
 
     // 動作確認・デバッグ用に参照を公開（ゲームの動作には不要）

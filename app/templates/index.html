@@ -14,7 +14,7 @@
     <link rel="icon" href="../static/images/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../static/css/style.css" />
   </head>
-  <body data-state="title">
+  <body data-state="title" data-mode="dodge">
     <main id="app" class="app">
       <canvas id="game-canvas" class="game-canvas" aria-label="DODGE CHAOS のゲーム画面"></canvas>
 
@@ -24,9 +24,19 @@
           <span class="hud-label">SCORE</span>
           <span id="hud-score" class="hud-value">0</span>
         </div>
-        <div class="hud-item hud-item--time">
+        <div class="hud-item hud-item--time only-dodge">
           <span class="hud-label">TIME</span>
           <span id="hud-time" class="hud-value">0.0s</span>
+        </div>
+        <div class="hud-item hud-item--line only-line">
+          <div class="hud-pair">
+            <span class="hud-label">SHIPPED</span>
+            <span id="hud-shipped" class="hud-value">0</span>
+          </div>
+          <div class="hud-pair">
+            <span class="hud-label">LINE</span>
+            <span id="hud-lives" class="hud-lives" aria-label="残り"></span>
+          </div>
         </div>
         <div class="hud-item hud-item--best">
           <span class="hud-label">BEST</span>
@@ -42,15 +52,33 @@
             <span class="logo-chaos">CHAOS</span>
           </h1>
           <p class="tagline">迫りくる金属コイルをかわして、生き残れ。</p>
-          <button id="start-button" class="neon-button neon-button--primary" type="button">GAME START</button>
-          <p class="best-line">BEST <span id="title-best" class="best-value">0</span></p>
+          <div class="mode-row">
+            <div class="mode-card">
+              <button id="start-button" class="neon-button neon-button--primary" type="button">GAME START</button>
+              <p class="mode-desc">コイルに触れずに生き残る</p>
+              <p class="best-line">BEST <span id="title-best" class="best-value">0</span></p>
+            </div>
+            <div class="mode-card">
+              <button id="line-button" class="neon-button neon-button--line" type="button">PACKING LINE</button>
+              <p class="mode-desc">梱包ラインのコイルを守って出荷する</p>
+              <p class="best-line">BEST <span id="title-line-best" class="best-value">0</span></p>
+            </div>
+          </div>
           <ul class="howto">
             <li>マウスを動かすとプレイヤーが追従します</li>
-            <li>コイルに触れるとゲームオーバー</li>
-            <li>長く生き残るほどスコアが伸びます</li>
+            <li><b>GAME START</b>：コイルに触れるとゲームオーバー。長く生き残るほどスコアが伸びます</li>
+            <li><b>PACKING LINE</b>：止まった工程をクリック（①緑 1周 → ②黄 計量 → ③黒 吊り上げ → ④赤 出荷）。
+              飛んでくるコイルには自分から当たって壊し、ラインのコイルを守ります</li>
           </ul>
         </div>
       </section>
+
+      <!-- ラインモードの操作説明（始めてしばらくの間だけ出す） -->
+      <div id="line-hint" class="line-hint" hidden>
+        <span class="line-hint__steps">止まった工程をクリック：
+          <b class="c-green">①緑 1周</b> → <b class="c-yellow">②黄 計量</b> → <b class="c-crane">③黒 吊り上げ</b> → <b class="c-red">④赤 出荷</b></span>
+        <span class="line-hint__guard">飛んでくるコイルには自分から当たって壊す</span>
+      </div>
 
       <!-- ゲームオーバー画面 -->
       <section id="gameover-screen" class="screen screen--gameover" aria-labelledby="gameover-title" hidden>
@@ -62,9 +90,13 @@
               <dt>SCORE</dt>
               <dd id="result-score">0</dd>
             </div>
-            <div class="result-row">
+            <div class="result-row only-dodge">
               <dt>TIME</dt>
               <dd id="result-time">0.0s</dd>
+            </div>
+            <div class="result-row only-line">
+              <dt>SHIPPED</dt>
+              <dd id="result-shipped">0</dd>
             </div>
             <div class="result-row">
               <dt>BEST</dt>
@@ -88,7 +120,9 @@
     <script src="../static/js/storage.js"></script>
     <script src="../static/js/difficulty.js"></script>
     <script src="../static/js/spawner.js"></script>
+    <script src="../static/js/line-mode.js"></script>
     <script src="../static/js/coil-renderer.js"></script>
+    <script src="../static/js/line-renderer.js"></script>
     <script src="../static/js/renderer.js"></script>
     <script src="../static/js/ui.js"></script>
     <script src="../static/js/game.js"></script>
