@@ -206,7 +206,8 @@
       p.angle = p.angleStart;
     } else if (station.key === 'weigh') {
       p.weight = Math.round(U.randRange(this.game.rng, this.config.weightMin, this.config.weightMax) * 10) / 10;
-      this.popup(p, p.weight.toFixed(1) + ' t', this.config.stations[p.stage].rgb);
+      // はかりの表示器（台の上）と重ならない高さから出す
+      this.popup(p, p.weight.toFixed(1) + ' t', this.config.stations[p.stage].rgb, 2.8);
     } else if (station.key === 'crane') {
       p.lift = 0;
       p.pallet = true;
@@ -386,9 +387,9 @@
     if (this.popups.length > 30) this.popups.shift();
   };
 
-  LineMode.prototype.popup = function (p, text, rgb) {
+  LineMode.prototype.popup = function (p, text, rgb, rise) {
     var pos = this.productPosition(p);
-    this.addPopup(pos.x, pos.y - pos.r * 1.5, text, rgb, 1.0);
+    this.addPopup(pos.x, pos.y - pos.r * (rise || 1.5), text, rgb, 1.0);
   };
 
   LineMode.prototype.updatePopups = function (h) {
