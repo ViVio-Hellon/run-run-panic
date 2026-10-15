@@ -16,8 +16,18 @@
     var storage = DC.getDefaultStorage();
     var store = new DC.HighScoreStore(storage, cfg.storageKey);
     store.load();
-    var lineStore = new DC.HighScoreStore(storage, cfg.line.storageKey);
-    lineStore.load();
+    // 梱包ラインの自己ベストは制限時間ごと。選んだ制限時間はブラウザーに保存する
+    var lineStores = {};
+    function lineStoreFor(minutes) {
+      if (!lineStores[minutes]) {
+        lineStores[minutes] = new DC.HighScoreStore(storage, DC.LineMode.bestKey(cfg.line, minutes));
+        lineStores[minutes].load();
+      }
+      return lineStores[minutes];
+    }
+    var lineSettings = DC.readSetting(storage, cfg.line.settingsKey, {});
+    var lineLimit = DC.LineMode.normalizeLimit(cfg.line, lineSettings.timeLimit);
+    var lineStore = lineStoreFor(lineLimit);
 
     if (root.matchMedia) {
       renderer.reducedMotion = root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -76,7 +86,16 @@
       game.resetFrameClock();
     });
 
+    game.setLineTimeLimit(lineLimit, lineStore);
+
     ui.bind({
+      onLimit: function (minutes) {
+        if (game.state !== 'title') return;
+        var m = DC.LineMode.normalizeLimit(cfg.line, minutes);
+        game.setLineTimeLimit(m, lineStoreFor(m));
+        DC.writeSetting(storage, cfg.line.settingsKey, { timeLimit: m });
+        ui.showLineLimit(m, game.lineStore.best);
+      },
       onStart: function (mode) {
         game.startGame(mode);
       },
@@ -98,6 +117,7 @@
     });
 
     ui.showTitle(store.best, lineStore.best);
+    ui.showLineLimit(lineLimit, lineStore.best);
     game.startLoop();
 
     // 動作確認・デバッグ用に参照を公開（ゲームの動作には不要）

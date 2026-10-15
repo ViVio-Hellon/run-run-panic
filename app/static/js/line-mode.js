@@ -9,8 +9,9 @@
  *   ③ 黒  吊り上げ … クレーンで吊り上げてパレットに乗せる
  *   ④ 赤  出荷     … 通過したら出荷。得点
  *
- * その間、周りからコイルがラインのコイルを狙って飛んでくる。プレイヤーは自分から
- * 当たりに行って壊し、ラインのコイルを守る。守れなかった回数が上限に達したら終了。
+ * その間、周りからコイルがラインのコイルを狙って飛んでくる（ときどき別々の方向から
+ * 2個同時）。プレイヤーは自分から当たりに行って壊し、ラインのコイルを守る。
+ * 制限時間（1〜5分）が来たら TIME UP、守れなかった回数が上限に達したら LINE STOP で終了。
  *
  * ラインのコイルの位置は画面の幅に対する割合（u）で持つので、画面の大きさが
  * 変わっても工程との位置関係は崩れない。ここは描画をしない（line-renderer.js が描く）。
@@ -56,8 +57,30 @@
   function LineMode(game) {
     this.game = game;
     this.config = game.config.line;
+    this.timeLimitMinutes = this.config.timeLimitDefault;
     this.reset();
   }
+
+  // 自己ベストを保存するキー（制限時間ごとに別。違う時間のスコアは比べられないため）
+  LineMode.bestKey = function (config, minutes) {
+    return config.storageKey + '.' + minutes + 'm';
+  };
+
+  // 選べる制限時間に丸める（選べない値なら既定値）
+  LineMode.normalizeLimit = function (config, minutes) {
+    var m = Number(minutes);
+    return config.timeLimitOptions.indexOf(m) >= 0 ? m : config.timeLimitDefault;
+  };
+
+  LineMode.prototype.setTimeLimit = function (minutes) {
+    this.timeLimitMinutes = LineMode.normalizeLimit(this.config, minutes);
+    this.timeLimit = this.timeLimitMinutes * 60;
+    return this.timeLimitMinutes;
+  };
+
+  LineMode.prototype.remaining = function () {
+    return Math.max(0, this.timeLimit - this.time);
+  };
 
   LineMode.STAGE = STAGE;
   LineMode.interpolate = interpolate;
@@ -75,6 +98,8 @@
     this.productTimer = this.config.firstProductDelay;
     this.enemyTimer = this.config.firstEnemyDelay;
     this.difficulty = interpolate(this.config.keyframes, 0);
+    this.timeLimit = this.timeLimitMinutes * 60;
+    this.pairs = 0;
   };
 
   // ---------------------------------------------------------------------
@@ -148,6 +173,11 @@
     this.checkCollisions(L);
     this.updatePopups(h);
     g.score = this.score;
+    if (g.state === 'playing' && this.time >= this.timeLimit) {
+      this.time = this.timeLimit;
+      g.time = this.timeLimit;
+      g.endRun('timeup');
+    }
   };
 
   LineMode.prototype.updateProducts = function (h, L) {
@@ -279,25 +309,46 @@
       this.enemyTimer = 0.2;
       return;
     }
-    var target = this.pickTarget(L);
-    var factors = g.getScreenFactors();
-    var coil = g.spawner.createCoil({
-      width: L.width,
-      height: L.height,
-      player: target,
-      coils: g.coils,
-      speedMultiplier: this.difficulty.enemySpeed,
-      sizeScale: factors.sizeScale,
-      baseSpeed: factors.baseSpeed
-    });
-    if (!coil) {
+    var first = this.spawnEnemy(L, null);
+    if (!first) {
       this.enemyTimer = 0.1;
       return;
     }
-    coil.id = g.nextCoilId++;
-    g.coils.push(coil);
-    g.stats.spawned++;
+    // ときどき別の方向からもう1個、同時に飛んでくる
+    var room = g.coils.length < Math.round(this.difficulty.maxEnemies);
+    if (room && g.rng() < this.difficulty.pairChance) {
+      var second = this.spawnEnemy(L, first.edge);
+      if (second) {
+        this.pairs += 1;
+        first.pair = second.id;
+        second.pair = first.id;
+      }
+    }
     this.enemyTimer = Math.max(0.15, this.difficulty.enemyInterval * U.randRange(g.rng, 0.75, 1.25));
+  };
+
+  // 敵を1個出す。avoidEdge を渡すと、その辺以外から出す（2個同時のとき）
+  LineMode.prototype.spawnEnemy = function (L, avoidEdge) {
+    var g = this.game;
+    var factors = g.getScreenFactors();
+    for (var attempt = 0; attempt < 6; attempt++) {
+      var coil = g.spawner.createCoil({
+        width: L.width,
+        height: L.height,
+        player: this.pickTarget(L),
+        coils: g.coils,
+        speedMultiplier: this.difficulty.enemySpeed,
+        sizeScale: factors.sizeScale,
+        baseSpeed: factors.baseSpeed
+      });
+      if (!coil) return null;
+      if (avoidEdge && coil.edge === avoidEdge) continue;
+      coil.id = g.nextCoilId++;
+      g.coils.push(coil);
+      g.stats.spawned++;
+      return coil;
+    }
+    return null;
   };
 
   // ---------------------------------------------------------------------

@@ -193,7 +193,7 @@ test('ライフが無くなるとライン停止（ゲームオーバー）に�
   assert.equal(game.lastResult.score, 230);
   assert.equal(lineStore.best, 230);
   assert.equal(store.best, 0, 'よけるモードの記録は変わらない');
-  assert.equal(storage.getItem(LINE.storageKey), '230');
+  assert.equal(storage.getItem(DC.LineMode.bestKey(LINE, 3)), '230');
   run(game, 2);
   assert.equal(game.state, 'gameover');
   assert.equal(ui.calls.find((c) => c.name === 'showGameOver').args[0].mode, 'line');

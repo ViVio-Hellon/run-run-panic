@@ -23,6 +23,9 @@
       hud: $('hud'),
       titleBest: $('title-best'),
       titleLineBest: $('title-line-best'),
+      titleLineLimit: $('title-line-limit'),
+      hudLeft: $('hud-left'),
+      resultLimit: $('result-limit'),
       hudShipped: $('hud-shipped'),
       hudLives: $('hud-lives'),
       resultShipped: $('result-shipped'),
@@ -44,9 +47,19 @@
       finishButton: $('finish-button'),
       titleButton: $('title-button')
     };
-    this.hudCache = { score: -1, time: '', best: -1, shipped: -1, lives: -1 };
+    this.hudCache = { score: -1, time: '', best: -1, shipped: -1, lives: -1, left: '' };
     this.hintVisible = false;
   }
+
+  // 残り時間の表示（m:ss）
+  function formatLeft(seconds) {
+    var s = Math.max(0, Math.ceil(seconds));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  UI.formatLeft = formatLeft;
 
   UI.formatTime = formatTime;
 
@@ -55,6 +68,12 @@
     el.startButton.addEventListener('click', function () {
       handlers.onStart('dodge');
     });
+    var limitButtons = this.doc.querySelectorAll('.limit-btn');
+    for (var i = 0; i < limitButtons.length; i++) {
+      limitButtons[i].addEventListener('click', function (e) {
+        if (handlers.onLimit) handlers.onLimit(Number(e.currentTarget.getAttribute('data-minutes')));
+      });
+    }
     if (el.lineButton) {
       el.lineButton.addEventListener('click', function () {
         handlers.onStart('line');
@@ -87,6 +106,17 @@
     this.body.setAttribute('data-mode', mode === 'line' ? 'line' : 'dodge');
   };
 
+  // 選んでいる制限時間と、その制限時間での自己ベストを表示する
+  UI.prototype.showLineLimit = function (minutes, best) {
+    var buttons = this.doc.querySelectorAll('.limit-btn');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = Number(buttons[i].getAttribute('data-minutes')) === minutes;
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (this.el.titleLineLimit) this.el.titleLineLimit.textContent = minutes + '分';
+    if (this.el.titleLineBest && best !== undefined) this.el.titleLineBest.textContent = String(best);
+  };
+
   UI.prototype.showTitle = function (best, lineBest) {
     this.el.titleBest.textContent = String(best);
     if (this.el.titleLineBest) this.el.titleLineBest.textContent = String(lineBest || 0);
@@ -102,7 +132,7 @@
     this.el.title.hidden = true;
     this.el.gameOver.hidden = true;
     this.el.hud.hidden = false;
-    this.hudCache = { score: -1, time: '', best: -1, shipped: -1, lives: -1 };
+    this.hudCache = { score: -1, time: '', best: -1, shipped: -1, lives: -1, left: '' };
     this.setState('playing');
     // ボタンにフォーカスが残っているとキー入力で誤操作するので外す
     if (this.doc.activeElement && this.doc.activeElement.blur) this.doc.activeElement.blur();
@@ -128,9 +158,18 @@
 
   // 接触直後（爆発演出中）。スコア表示を確定値にそろえる
   // ラインモードの表示（得点・出荷数・ラインの残り）
-  UI.prototype.updateLineHud = function (score, shipped, lives, best) {
+  UI.prototype.updateLineHud = function (score, shipped, lives, best, remaining) {
     var c = this.hudCache;
     var el = this.el;
+    if (remaining !== undefined && el.hudLeft) {
+      var left = formatLeft(remaining);
+      if (left !== c.left) {
+        c.left = left;
+        el.hudLeft.textContent = left;
+        // 残り10秒で赤く知らせる
+        el.hudLeft.classList.toggle('hud-value--hurry', remaining <= 10);
+      }
+    }
     if (score !== c.score) {
       c.score = score;
       el.hudScore.textContent = String(score);
@@ -177,7 +216,7 @@
   };
 
   UI.prototype.showDying = function (result) {
-    if (result.mode === 'line') this.updateLineHud(result.score, result.shipped, 0, result.best);
+    if (result.mode === 'line') this.updateLineHud(result.score, result.shipped, 0, result.best, 0);
     else this.updateHud(result.score, result.time, result.best);
     this.setLineHint(false);
     this.setState('dying');
@@ -188,8 +227,10 @@
     el.resultScore.textContent = String(result.score);
     el.resultTime.textContent = formatTime(result.time);
     if (el.resultShipped) el.resultShipped.textContent = String(result.shipped || 0);
+    if (el.resultLimit) el.resultLimit.textContent = (result.timeLimit || 0) + '分';
     if (el.gameOverTitle) {
-      el.gameOverTitle.textContent = result.reason === 'quit' ? 'FINISH' : result.mode === 'line' ? 'LINE STOP' : 'GAME OVER';
+      el.gameOverTitle.textContent =
+        result.reason === 'quit' ? 'FINISH' : result.reason === 'timeup' ? 'TIME UP' : result.mode === 'line' ? 'LINE STOP' : 'GAME OVER';
     }
     if (el.pause) el.pause.hidden = true;
     this.setLineHint(false);

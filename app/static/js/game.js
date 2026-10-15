@@ -186,7 +186,7 @@
     if (!this.ui) return;
     if (this.mode === 'line') {
       var line = this.line;
-      this.ui.updateLineHud(line.score, line.shipped, line.lives, Math.max(this.lineStore.best, line.score));
+      this.ui.updateLineHud(line.score, line.shipped, line.lives, Math.max(this.lineStore.best, line.score), line.remaining());
       if (this.ui.setLineHint) this.ui.setLineHint(line.time < 10);
     } else {
       this.ui.updateHud(Math.floor(this.score), this.time, Math.max(this.store.best, Math.floor(this.score)));
@@ -217,11 +217,24 @@
 
   // 途中でやめる。そこまでのスコアで結果を出し、自己ベストも記録する
   Game.prototype.finishRun = function () {
+    return this.endRun('quit');
+  };
+
+  // 演出なしで結果画面へ進む。reason: 'quit'（途中で終了）/ 'timeup'（制限時間）
+  Game.prototype.endRun = function (reason) {
     if (this.state !== STATE.PAUSED && this.state !== STATE.PLAYING) return false;
-    this.recordResult(null, 'quit');
+    this.recordResult(null, reason);
     this.particles.length = 0;
     this.showResult();
     return true;
+  };
+
+  // 梱包ラインの制限時間（分）を変える。自己ベストは制限時間ごとなので記録先も切り替える
+  Game.prototype.setLineTimeLimit = function (minutes, store) {
+    if (!this.line) return null;
+    var m = this.line.setTimeLimit(minutes);
+    if (store) this.lineStore = store;
+    return m;
   };
 
   // 画面のクリック。ラインモードで、止まっているコイルの工程をクリックしたとき作業が進む
@@ -442,6 +455,7 @@
       score: finalScore,
       time: this.time,
       shipped: isLine ? this.line.shipped : 0,
+      timeLimit: isLine ? this.line.timeLimitMinutes : 0,
       best: store.best,
       isNewBest: isNewBest,
       hitCoilId: hitCoil ? hitCoil.id : null

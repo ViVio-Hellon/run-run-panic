@@ -23,7 +23,7 @@ try {
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const SHOTS = path.join(ROOT, 'test-results', 'e2e');
 const GAME_URL = pathToFileURL(path.join(ROOT, 'app', 'templates', 'index.html')).href;
-const LINE_KEY = 'dodge-chaos.line-best.v1';
+const LINE_KEY = 'dodge-chaos.line-best.v1.3m'; // 制限時間（既定 3分）ごとの自己ベスト
 
 let browser;
 
@@ -246,6 +246,59 @@ test('L6. Esc で一時停止し、「終了して結果を見る」で途中終
   await page.click('#title-button');
   await page.waitForFunction(() => window.DodgeChaos.game.state === 'title');
   assert.equal(await page.textContent('#title-line-best'), '40');
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test('L7. 制限時間を 1〜5分から選べ、次回も覚えている。時間が来たら TIME UP', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const { page, problems } = await open(context);
+  // 既定は 3分
+  assert.equal(await page.getAttribute('.limit-btn[data-minutes="3"]', 'aria-pressed'), 'true');
+  assert.equal(await page.textContent('#title-line-limit'), '3分');
+  await page.click('.limit-btn[data-minutes="1"]');
+  assert.equal(await page.getAttribute('.limit-btn[data-minutes="1"]', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('.limit-btn[data-minutes="3"]', 'aria-pressed'), 'false');
+  assert.equal(await page.evaluate(() => window.DodgeChaos.game.line.timeLimitMinutes), 1);
+  await page.screenshot({ path: path.join(SHOTS, 'L7-limit-title.png') });
+
+  // 再読み込みしても 1分 のまま
+  await page.reload();
+  await page.waitForFunction(() => window.DodgeChaos && window.DodgeChaos.game);
+  assert.equal(await page.getAttribute('.limit-btn[data-minutes="1"]', 'aria-pressed'), 'true');
+  assert.equal(await page.textContent('#title-line-limit'), '1分');
+
+  await startLine(page);
+  await page.waitForTimeout(300);
+  assert.match(await page.textContent('#hud-left'), /^(1:00|0:59)$/);
+  // 残り数秒まで進めて、時間切れまで待つ
+  await page.evaluate(() => {
+    const g = window.DodgeChaos.game;
+    g.line.checkCollisions = () => {};
+    g.line.score = 260;
+    g.time = 57;
+    g.line.time = 57;
+  });
+  await page.waitForTimeout(300);
+  assert.ok(await page.$('#hud-left.hud-value--hurry'), '残り10秒を知らせていない');
+  await page.screenshot({ path: path.join(SHOTS, 'L7-hurry.png') });
+  await page.waitForFunction(() => window.DodgeChaos.game.state === 'gameover', null, { timeout: 8000 });
+  assert.equal((await page.textContent('#gameover-title')).trim(), 'TIME UP');
+  assert.equal(await page.textContent('#result-limit'), '1分');
+  assert.ok(Number(await page.textContent('#result-score')) >= 260);
+  const key1 = 'dodge-chaos.line-best.v1.1m';
+  assert.ok(Number(await page.evaluate((k) => localStorage.getItem(k), key1)) >= 260);
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), LINE_KEY), null, '3分の記録には入れない');
+  await page.waitForTimeout(500); // 結果画面のフェードインが終わってから
+  await page.screenshot({ path: path.join(SHOTS, 'L7-timeup.png') });
+
+  // タイトルで 3分 に戻すと、3分の記録（まだ 0）が表示される
+  await page.waitForFunction(() => !document.getElementById('title-button').disabled);
+  await page.click('#title-button');
+  await page.click('.limit-btn[data-minutes="3"]');
+  assert.equal(await page.textContent('#title-line-best'), '0');
+  await page.click('.limit-btn[data-minutes="1"]');
+  assert.ok(Number(await page.textContent('#title-line-best')) >= 260);
   assert.deepEqual(problems, []);
   await context.close();
 });

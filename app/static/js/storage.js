@@ -68,6 +68,31 @@
     }
   };
 
+  // 小さな設定（JSON）の読み書き。読めない・書けないときは例外を出さずに既定値で続ける
+  function readSetting(storage, key, fallback) {
+    if (!storage) return fallback;
+    try {
+      var raw = storage.getItem(key);
+      if (raw === null || raw === undefined) return fallback;
+      var value = JSON.parse(raw);
+      return value && typeof value === 'object' ? value : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeSetting(storage, key, value) {
+    if (!storage) return false;
+    try {
+      storage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  DC.readSetting = readSetting;
+  DC.writeSetting = writeSetting;
   DC.getDefaultStorage = getDefaultStorage;
   DC.HighScoreStore = HighScoreStore;
 })(typeof window !== 'undefined' ? window : globalThis);

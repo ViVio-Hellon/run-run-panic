@@ -85,6 +85,10 @@
       firstProductDelay: 0.5,
       firstEnemyDelay: 2.5,
       score: { ship: 100, destroy: 10 },
+      // 制限時間（分）。タイトル画面で選び、ブラウザーに保存する
+      timeLimitOptions: [1, 2, 3, 4, 5],
+      timeLimitDefault: 3,
+      settingsKey: 'dodge-chaos.line-settings.v1',
       // 工程（右から左へ流れる順）。u は画面の幅に対する位置
       stations: [
         { key: 'wrap', label: '1周', u: 0.7, workTime: 1.0, rgb: [70, 230, 120] },
@@ -96,13 +100,14 @@
       weightMax: 25,
       // 難易度（この間を直線で補間）。enemyInterval: 敵の出現間隔(秒) / enemySpeed: 速度倍率
       //   maxEnemies: 同時に飛んでくる数の上限 / productInterval: ラインにコイルが入る間隔(秒)
+      //   pairChance: 2個同時に飛んでくる確率
       keyframes: [
-        { t: 0, enemyInterval: 1.8, enemySpeed: 0.75, maxEnemies: 5, productInterval: 7 },
-        { t: 30, enemyInterval: 1.3, enemySpeed: 0.85, maxEnemies: 7, productInterval: 6.2 },
-        { t: 60, enemyInterval: 1.0, enemySpeed: 0.95, maxEnemies: 9, productInterval: 5.4 },
-        { t: 120, enemyInterval: 0.75, enemySpeed: 1.05, maxEnemies: 12, productInterval: 4.6 },
-        { t: 180, enemyInterval: 0.6, enemySpeed: 1.12, maxEnemies: 14, productInterval: 4.0 },
-        { t: 240, enemyInterval: 0.5, enemySpeed: 1.18, maxEnemies: 16, productInterval: 3.6 }
+        { t: 0, enemyInterval: 1.8, enemySpeed: 0.75, maxEnemies: 5, productInterval: 7, pairChance: 0.2 },
+        { t: 30, enemyInterval: 1.3, enemySpeed: 0.85, maxEnemies: 7, productInterval: 6.2, pairChance: 0.3 },
+        { t: 60, enemyInterval: 1.0, enemySpeed: 0.95, maxEnemies: 9, productInterval: 5.4, pairChance: 0.4 },
+        { t: 120, enemyInterval: 0.75, enemySpeed: 1.05, maxEnemies: 12, productInterval: 4.6, pairChance: 0.5 },
+        { t: 180, enemyInterval: 0.6, enemySpeed: 1.12, maxEnemies: 14, productInterval: 4.0, pairChance: 0.55 },
+        { t: 240, enemyInterval: 0.5, enemySpeed: 1.18, maxEnemies: 16, productInterval: 3.6, pairChance: 0.6 }
       ]
     },
 

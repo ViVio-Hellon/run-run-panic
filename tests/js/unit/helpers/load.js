@@ -79,7 +79,7 @@ function createGame(DC, options) {
   const storage = opts.storage || createMemoryStorage();
   const store = new DC.HighScoreStore(storage, DC.CONFIG.storageKey);
   store.load();
-  const lineStore = new DC.HighScoreStore(storage, DC.CONFIG.line.storageKey);
+  const lineStore = new DC.HighScoreStore(storage, DC.LineMode.bestKey(DC.CONFIG.line, DC.CONFIG.line.timeLimitDefault));
   lineStore.load();
   const ui = opts.ui || createUiSpy();
   const frames = opts.frames || createFrameQueue();
