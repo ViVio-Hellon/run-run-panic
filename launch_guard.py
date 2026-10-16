@@ -204,6 +204,82 @@ def process_command_line(pid: int) -> str:
     return raw.replace(b"\0", b" ").decode("utf-8", "replace").strip()
 
 
+# 起動の記録を書くまでに、プロセスの起動からかかりうる時間（秒）。
+# 1つ目の起動待ち（最大20秒）や別の版の入れ替え（最大10秒）を含めても余裕のある長さ
+IDENTITY_WINDOW_SEC = 120.0
+
+
+def process_identity(pid: int) -> Optional[dict]:
+    """そのプロセスの実行ファイルと起動時刻。取れなければ None。
+
+    コマンドラインが読めない端末（権限の制限・PowerShell の無効化）でも
+    照合できるようにするためのもの。標準ライブラリの ctypes / /proc だけを使う。
+    """
+    if pid <= 0:
+        return None
+    if os.name == "nt":
+        return _windows_identity(pid)
+    try:
+        image = os.readlink(f"/proc/{pid}/exe")
+        start_ticks = int(Path(f"/proc/{pid}/stat").read_text(encoding="ascii").rsplit(")", 1)[1].split()[19])
+        boot = 0.0
+        for line in Path("/proc/stat").read_text(encoding="ascii").splitlines():
+            if line.startswith("btime "):
+                boot = float(line.split()[1])
+        return {"image": image, "created": boot + start_ticks / os.sysconf("SC_CLK_TCK")}
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _windows_identity(pid: int) -> Optional[dict]:
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        handle = kernel32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return None
+        try:
+            buf = ctypes.create_unicode_buffer(32768)
+            size = wintypes.DWORD(len(buf))
+            image = buf.value if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)) else ""
+            times = [wintypes.FILETIME() for _ in range(4)]
+            created = None
+            if kernel32.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+                ticks = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+                created = ticks / 1e7 - 11644473600.0  # 1601年起点 → UNIX 時刻
+            return {"image": image, "created": created}
+        finally:
+            kernel32.CloseHandle(handle)
+    except Exception:  # noqa: BLE001 - 取れなければ照合できないだけ
+        return None
+
+
+def identity_matches(identity: Optional[dict], started_at: float) -> bool:
+    """実行ファイルが Python で、記録を書く少し前に起動したプロセスか。
+
+    PID は使い回されるが、使い回された別のプロセスは記録より後に起動しているので
+    ここで外れる。
+    """
+    if not identity or identity.get("created") is None:
+        return False
+    name = str(identity.get("image", "")).replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if not name.startswith("python"):
+        return False
+    lead = started_at - float(identity["created"])
+    return -2.0 <= lead <= IDENTITY_WINDOW_SEC
+
+
+def verify_instance(info: "LockInfo") -> tuple[bool, str]:
+    """記録のプロセスが本当にこのアプリか。(確かめられたか, どう確かめたか)"""
+    if process_command_line(info.pid):
+        ok = looks_like_this_app(info.pid, info.app_root)
+        return ok, "コマンドライン"
+    # コマンドラインが読めない端末では、実行ファイルと起動時刻で確かめる
+    return identity_matches(process_identity(info.pid), info.started_at), "実行ファイルと起動時刻"
+
+
 def looks_like_this_app(pid: int, app_root: str) -> bool:
     """コマンドラインに、このアプリの起動スクリプトの場所が入っているか。
 

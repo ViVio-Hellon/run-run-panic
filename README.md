@@ -223,7 +223,8 @@ Python のファイルも一緒に配信されますが、Pages 上では使わ�
 | 起動確認API | `GET /api/health`（`app_id` を返し、別のアプリとの取り違えを防ぐ） |
 | 多重起動防止 | `launch_guard.py`（記録ファイルを排他的に作成し、生存とアプリIDで判定） |
 | ログ | `foundation/logging_setup.py`（`%LOCALAPPDATA%\DodgeChaos\logs`） |
-| 安全な停止 | `process_manager.py` / `stop.bat`（正常終了の要求 → 照合してから PID。名前では止めない） |
+| 安全な停止 | `process_manager.py` / `stop.bat`（正常終了の要求 → 照合してから PID。名前では止めない。プロセスが消えたのを確かめてから「終了」と表示） |
+| 止まらないことの防止 | `start_app.py`（終了を頼まれて約10秒で終われなければ自分で終了。起動失敗の画面も心拍を送り、閉じれば終了） |
 | 接続監視 | `backend-link.js`（心拍・閉じた合図・切断時の帯）と `foundation/idle_watch.py`（自動終了） |
 
 ゲーム処理（`game.js` など）は DOM に依存しないため、Node.js 上で単体テストできます。

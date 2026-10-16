@@ -29,6 +29,7 @@ import argparse  # noqa: E402
 import os  # noqa: E402
 import secrets  # noqa: E402
 import signal  # noqa: E402
+import threading  # noqa: E402
 import time  # noqa: E402
 import webbrowser  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -37,17 +38,56 @@ from typing import Optional  # noqa: E402
 APP_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP_ROOT))
 
-from foundation import bootstrap  # noqa: E402
 
-bootstrap.redirect_pycache()
+def _report_broken_install(exc: BaseException) -> None:
+    """共通基盤そのものが読めない（フォルダーの一部が欠けた等）ときの知らせ方。
 
-from foundation import app_config, local_area, logging_setup  # noqa: E402
+    Start.vbs（pythonw）には画面が無いので、黙って終わると「何も起きない」に見える。
+    標準ライブラリだけで、理由を書いた HTML を一時フォルダーに置いてブラウザーで開く。
+    """
+    import html
+    import tempfile
+
+    message = f"アプリのファイルを読み込めません: {exc}"
+    if sys.stderr is not None:
+        print(f"[エラー] {message}", file=sys.stderr)
+    if "--no-browser" in sys.argv or "--check" in sys.argv:
+        return
+    try:
+        target = Path(tempfile.gettempdir()) / "app-startup-error.html"
+        target.write_text(
+            "<!doctype html><meta charset='utf-8'><title>起動できませんでした</title>"
+            "<body style='font-family:Meiryo,sans-serif;background:#05060f;color:#e8f6ff;padding:32px'>"
+            "<h1 style='color:#ff7fe6'>起動できませんでした</h1>"
+            f"<p>{html.escape(message)}</p>"
+            f"<p>アプリのフォルダー（{html.escape(str(APP_ROOT))}）の一部が欠けている可能性があります。"
+            "配布元のフォルダーを丸ごとコピーし直してください。</p>"
+            "<p>詳しい原因は start.bat を実行すると表示されます。</p></body>",
+            encoding="utf-8")
+        webbrowser.open(target.as_uri())
+    except Exception:  # noqa: BLE001 - 失敗の報告で失敗しない
+        pass
+
+
+try:
+    from foundation import bootstrap
+
+    bootstrap.redirect_pycache()
+
+    from foundation import app_config, local_area, logging_setup
+except Exception as _exc:  # noqa: BLE001 - 理由を伝えてから終わる
+    _report_broken_install(_exc)
+    raise SystemExit(1)
 
 MIN_PYTHON = (3, 9)
 LISTEN_TIMEOUT_SEC = 15.0
 # 停止を頼んでから待ち受けが終わるまでの上限。過ぎたら確実に終了する
 # （残ったプロセスがあると、次の起動が古いものに合流してしまう）
 EXIT_WAIT_SEC = 6.0
+# 停止を頼まれてから、プロセスが確実に終わるまでの上限。
+# アプリの準備が固まっていても（ネットワークの応答待ちなど）、これを過ぎたら終了する。
+# 残ったプロセスはアプリのフォルダーを使用中のままにし、削除も入れ替えもできなくする
+STOP_DEADLINE_SEC = EXIT_WAIT_SEC + 2.0
 
 _BOOT_AT = time.monotonic()
 log = logging_setup.get_logger("launcher")
@@ -174,10 +214,25 @@ def start(conf: app_config.AppConfig, *, open_browser: bool = True) -> int:
 
     launch_guard.write_lock(srv.port, token)
     web = srv.web
-    web.on_shutdown = srv.stop
-    _install_signal_handlers(srv)
+    stopper = _Stopper(srv)
+    web.on_shutdown = stopper.request
+    _install_signal_handlers(stopper)
+
+    # 実行中はアプリのフォルダーを作業フォルダーにしない（使用中のままにしないため）
+    try:
+        os.chdir(local_area.local_root(conf))
+    except OSError:
+        pass
 
     try:
+        # 画面が無くなったら止める（監視レベル1）。準備の前から見張る ──
+        # 準備が失敗・停滞して理由の画面を出しているときも、その画面を閉じれば終わる
+        watch = IdleWatch(stopper.request, idle_sec=conf.idle_exit_seconds,
+                          grace_sec=conf.close_grace_seconds,
+                          busy=lambda: bool(web.busy()))
+        web.idle_watch = watch
+        watch.start()
+
         if open_browser:
             log.info("ブラウザーを開きます: %s", srv.url)
             webbrowser.open(srv.url)
@@ -191,14 +246,8 @@ def start(conf: app_config.AppConfig, *, open_browser: bool = True) -> int:
             log.exception("アプリの準備に失敗しました")
             web.mark_error(f"アプリの準備に失敗しました: {exc}")
         else:
-            web.mark_ready()
-
-        # 画面が無くなったら止める（監視レベル1）
-        watch = IdleWatch(srv.stop, idle_sec=conf.idle_exit_seconds,
-                          grace_sec=conf.close_grace_seconds,
-                          busy=lambda: bool(web.busy()))
-        web.idle_watch = watch
-        watch.start()
+            if not srv.stop_requested:
+                web.mark_ready()
 
         _hold_until_stopped(srv, thread)
         return 0
@@ -207,10 +256,48 @@ def start(conf: app_config.AppConfig, *, open_browser: bool = True) -> int:
         log.info("終了しました（%s）", srv.stop_reason or "理由なし")
 
 
-def _install_signal_handlers(srv) -> None:
+class _Stopper:
+    """停止の受付口。画面・stop.bat・自動終了・シグナルはすべてここを通る。
+
+    待ち受けを閉じるだけでは足りない。アプリの準備が固まっていると、メインの処理が
+    戻ってこないので、待ち受けが閉じてもプロセスは残る（stop.bat は「止めた」と
+    思い、フォルダーは使用中のまま消せなくなる）。そこで停止を頼まれたら見張りを
+    立て、期限までに終わらなければ記録を片付けてから確実に終了させる。
+    """
+
+    def __init__(self, srv) -> None:
+        self.srv = srv
+        self._armed = threading.Event()
+
+    def request(self, reason: str = "") -> None:
+        self.srv.stop(reason)
+        if self._armed.is_set():
+            return
+        self._armed.set()
+        threading.Thread(target=self._deadline, name="stop-deadline", daemon=True).start()
+
+    def _deadline(self) -> None:
+        time.sleep(STOP_DEADLINE_SEC)
+        # ここまで来たら、メインの処理が戻ってきていない
+        log.warning("停止の要求から %.0f秒 たっても終わらないので、プロセスを終了します",
+                    STOP_DEADLINE_SEC)
+        _force_exit()
+
+
+def _force_exit() -> None:
+    """記録を片付けてから、確実にプロセスを終える。"""
+    import logging
+
+    import launch_guard
+    launch_guard.remove_lock()
+    logging.shutdown()
+    os._exit(0)
+
+
+def _install_signal_handlers(stopper) -> None:
     """Ctrl+C（診断起動）や終了シグナルで、後片付けをしてから止める。"""
     def handler(signum, _frame):
-        srv.stop(f"シグナル {signum}")
+        stopper.request(f"シグナル {signum}")
 
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         sig = getattr(signal, name, None)
@@ -231,11 +318,7 @@ def _hold_until_stopped(srv, thread) -> None:
         thread.join(timeout=EXIT_WAIT_SEC)
         if thread.is_alive():
             log.warning("待ち受けが %.0f秒 で終わらないので、プロセスを終了します", EXIT_WAIT_SEC)
-            import launch_guard
-            launch_guard.remove_lock()
-            import logging
-            logging.shutdown()
-            os._exit(0)
+            _force_exit()
         return
 
 
@@ -332,6 +415,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     except KeyboardInterrupt:
         print("\n中断しました")
         return 0
+    except Exception as exc:  # noqa: BLE001 - 想定外の失敗でも理由を画面に出す
+        log.exception("起動中に想定外のエラーが起きました")
+        report_failure(StartupError(
+            f"アプリを組み立てられませんでした: {exc}",
+            "アプリのフォルダーの一部が欠けている・壊れている可能性があります。\n"
+            "配布元のフォルダーを丸ごとコピーし直してください。"),
+            open_browser=open_browser, conf=conf)
+        return 1
 
 
 if __name__ == "__main__":

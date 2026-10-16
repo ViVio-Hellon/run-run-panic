@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>起動しています…</title>
+    <meta name="app-token" content="" />
     <!--
       起動待機画面。サーバーが待ち受けを始めてから、アプリの準備が終わるまでの間だけ
       「/」でこの画面を返す。外部への通信はしない（このファイルだけで完結させる）。
@@ -81,6 +82,10 @@
         cursor: pointer;
       }
       button:hover, button:focus-visible { background: var(--cyan); color: var(--bg); outline: none; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+      button.quit { color: var(--magenta); border-color: var(--magenta); }
+      button.quit:hover, button.quit:focus-visible { background: var(--magenta); color: var(--bg); }
       [hidden] { display: none !important; }
       body.failed .spinner { display: none; }
       @keyframes spin { to { transform: rotate(360deg); } }
@@ -95,7 +100,10 @@
       <p class="stage" id="stage">サーバーに接続しています…</p>
       <p class="note" id="note">このまましばらくお待ちください。</p>
       <div class="error" id="error" hidden></div>
-      <button type="button" id="retry" hidden>もう一度読み込む</button>
+      <div class="actions">
+        <button type="button" id="retry" hidden>もう一度読み込む</button>
+        <button type="button" id="quit" class="quit" hidden>アプリを終了</button>
+      </div>
     </main>
     <script>
       (function () {
@@ -104,7 +112,51 @@
         var SLOW_MS = 30000;
         var startedAt = Date.now();
         var misses = 0;
+        var heartbeatMs = 15000;
+        var stopped = false;
         var $ = function (id) { return document.getElementById(id); };
+        var meta = document.querySelector('meta[name="app-token"]');
+        var token = meta ? meta.getAttribute('content') : '';
+        var screenId = 'loading-' + Date.now().toString(36);
+
+        // この画面も「開いている画面」として知らせる。起動に失敗して理由を出したまま
+        // 閉じられても、バックエンドが残り続けないようにするため
+        function alive(extra) {
+          if (!token || stopped) return;
+          var body = { token: token, screen: screenId, visible: document.visibilityState !== 'hidden' };
+          for (var k in extra) body[k] = extra[k];
+          var text = JSON.stringify(body);
+          if (extra && extra.leaving && navigator.sendBeacon) {
+            navigator.sendBeacon('/api/alive', new Blob([text], { type: 'text/plain' }));
+            return;
+          }
+          fetch('/api/alive', { method: 'POST', cache: 'no-store', body: text }).catch(function () {});
+        }
+        alive({});
+        setInterval(function () { alive({}); }, heartbeatMs);
+        window.addEventListener('pagehide', function () { alive({ leaving: true }); });
+
+        function quit() {
+          var button = $('quit');
+          button.disabled = true;
+          fetch('/api/shutdown', {
+            method: 'POST',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', 'X-App-Token': token },
+            body: JSON.stringify({ token: token, reason: '起動失敗の画面の「アプリを終了」' })
+          }).then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            stopped = true;
+            $('stage').textContent = '終了しました';
+            $('note').textContent = 'このタブを閉じてください。';
+            $('error').hidden = true;
+            $('retry').hidden = true;
+            button.hidden = true;
+          }).catch(function () {
+            button.disabled = false;
+            $('note').textContent = '終了できませんでした。アプリのフォルダーの stop.bat を実行してください。';
+          });
+        }
 
         function fail(message, logDir) {
           document.body.classList.add('failed');
@@ -121,6 +173,7 @@
           box.appendChild(document.createTextNode('\n詳しい原因は、アプリのフォルダーの start.bat で確認できます。'));
           box.hidden = false;
           $('retry').hidden = false;
+          if (token) $('quit').hidden = false;
         }
 
         function poll() {
@@ -128,6 +181,7 @@
             .then(function (res) { return res.json(); })
             .then(function (h) {
               misses = 0;
+              if (h.heartbeat_seconds > 0) heartbeatMs = h.heartbeat_seconds * 1000;
               if (h.display_name) { $('name').textContent = h.display_name; document.title = h.display_name + ' - 起動中'; }
               if (h.version) $('version').textContent = 'VER ' + h.version;
               if (h.startup_error) { fail(h.startup_error, h.log_dir); return; }
@@ -149,6 +203,7 @@
         }
 
         $('retry').addEventListener('click', function () { location.reload(); });
+        $('quit').addEventListener('click', quit);
         poll();
       })();
     </script>

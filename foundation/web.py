@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import hmac
+import html
 import json
 import os
 import threading
@@ -34,6 +35,8 @@ from .logging_setup import get_logger
 log = get_logger("web")
 
 TOKEN_HEADER = "X-App-Token"
+# 画面の HTML に起動ごとの鍵を差し込む場所
+TOKEN_SLOT = '<meta name="app-token" content="" />'
 MAX_BODY_BYTES = 64 * 1024
 
 # Windows の mimetypes はレジストリを読むため、.js が text/plain になる端末がある。
@@ -204,7 +207,11 @@ class WebApp:
 
     def _loading(self) -> Response:
         try:
-            return html_response(self.loading_page.read_text(encoding="utf-8"))
+            page = self.loading_page.read_text(encoding="utf-8")
+            # 待機画面にも鍵を渡す。起動に失敗して理由を出しているときに、
+            # 画面から終了を頼めるように・閉じたら終われるようにするため
+            filled = f'<meta name="app-token" content="{html.escape(self.token, quote=True)}" />'
+            return html_response(page.replace(TOKEN_SLOT, filled, 1))
         except OSError:
             return html_response("<!doctype html><meta charset='utf-8'><title>起動中</title>"
                                  "<p>起動しています…</p><script>setTimeout(()=>location.reload(),500)</script>")

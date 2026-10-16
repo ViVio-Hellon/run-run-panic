@@ -96,11 +96,15 @@ def stop(*, force: bool = False) -> StopResult:
             return StopResult(EXIT_BUSY, "busy",
                               "処理中のものがあるため止めませんでした: " + "、".join(running)
                               + "\n    中断して止めるには stop.bat --force を実行してください", running)
-        if answer.get("ok") and launch_guard.wait_port_silent(info.port, GRACEFUL_WAIT_SEC):
-            _wait_pid_gone(info.pid, TERMINATE_WAIT_SEC)
+        # 待ち受けが閉じただけでは「終わった」と言わない。アプリの準備が固まっていると、
+        # 待ち受けは閉じてもプロセスが残り、フォルダーが使用中のまま消せなくなる
+        if answer.get("ok") and _wait_pid_gone(info.pid, GRACEFUL_WAIT_SEC + TERMINATE_WAIT_SEC):
             launch_guard.remove_lock(only_mine=False)
             return StopResult(EXIT_OK, "graceful", "正常に終了しました")
-        log.info("正常終了の要求に応じませんでした。記録した PID で止めます")
+        if answer.get("ok"):
+            log.warning("終了の要求は受け付けられましたが、pid=%s が残っています。PID で止めます", info.pid)
+        else:
+            log.info("正常終了の要求に応じませんでした。記録した PID で止めます")
 
     # --- 2. 応答しないときだけ PID を使う ---
     return _stop_by_pid(info, force=force)
@@ -114,13 +118,14 @@ def _stop_by_pid(info, *, force: bool) -> StopResult:
         return StopResult(EXIT_OK, "stale", "動いていませんでした（残っていた記録を片付けました）")
 
     # --- 3. 本当にこのアプリか確かめる ---
-    if not launch_guard.looks_like_this_app(info.pid, info.app_root):
-        log.warning("pid=%s はこのアプリと確認できないため停止しません", info.pid)
+    verified, how = launch_guard.verify_instance(info)
+    if not verified:
+        log.warning("pid=%s はこのアプリと確認できないため停止しません（%s）", info.pid, how)
         return StopResult(EXIT_FAILED, "unverified",
                           f"pid {info.pid} がこのアプリか確認できないため止めませんでした。\n"
                           f"    タスクマネージャーで確認してください（記録: {launch_guard.lock_path()}）")
 
-    log.info("pid=%s に終了を要求します", info.pid)
+    log.info("pid=%s はこのアプリと確認しました（%s）。終了を要求します", info.pid, how)
     if not _terminate(info.pid, hard=False):
         return StopResult(EXIT_FAILED, "error", f"pid {info.pid} を止められませんでした")
     if _wait_pid_gone(info.pid, TERMINATE_WAIT_SEC):

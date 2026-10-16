@@ -191,3 +191,85 @@ def self_pid() -> int:
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IdentityFallbackTests(GuardTestCase):
+    """コマンドラインが読めない端末でも、実行ファイルと起動時刻でこのアプリかを確かめる。"""
+
+    def test_起動時刻と実行ファイルで照合する(self) -> None:
+        now = time.time()
+        python = {"image": "C:\\Python312\\pythonw.exe", "created": now - 3}
+        self.assertTrue(launch_guard.identity_matches(python, now))
+        # 記録より後に起動したプロセス（PID の使い回し）は別物
+        self.assertFalse(launch_guard.identity_matches({"image": "pythonw.exe", "created": now + 30}, now))
+        # 記録よりずっと前から動いているプロセスも別物
+        self.assertFalse(launch_guard.identity_matches({"image": "python.exe", "created": now - 3600}, now))
+        # Python ではない
+        self.assertFalse(launch_guard.identity_matches({"image": "C:\\Windows\\notepad.exe", "created": now - 3}, now))
+        self.assertFalse(launch_guard.identity_matches(None, now))
+        self.assertFalse(launch_guard.identity_matches({"image": "python.exe", "created": None}, now))
+
+    def test_実際のプロセスの実行ファイルと起動時刻が取れる(self) -> None:
+        sleeper = self.tmp / "sleeper.py"
+        sleeper.write_text(SLEEPER, encoding="utf-8")
+        proc = self.spawn(sleeper)
+        identity = launch_guard.process_identity(proc.pid)
+        if identity is None:
+            self.skipTest("この環境ではプロセスの情報を取れない")
+        self.assertIn("python", identity["image"].lower())
+        self.assertLess(abs(identity["created"] - time.time()), 30)
+
+    def test_コマンドラインが読めないときは起動時刻で照合して止める(self) -> None:
+        sleeper = self.tmp / "sleeper.py"
+        sleeper.write_text(SLEEPER, encoding="utf-8")
+        proc = self.spawn(sleeper)
+        if launch_guard.process_identity(proc.pid) is None:
+            self.skipTest("この環境ではプロセスの情報を取れない")
+        self.write_raw_lock(pid=proc.pid, port=self.port, started_at=time.time(),
+                            app_root=str(self.tmp / "AppRoot"))
+        original = launch_guard.process_command_line
+        launch_guard.process_command_line = lambda pid: ""
+        try:
+            self.assertEqual(launch_guard.verify_instance(launch_guard.read_lock()),
+                             (True, "実行ファイルと起動時刻"))
+            result = process_manager.stop()
+        finally:
+            launch_guard.process_command_line = original
+        self.assertEqual(result.code, process_manager.EXIT_OK, result.message)
+        self.assertIsNotNone(proc.wait(5))
+
+    def test_コマンドラインが読めず起動時刻も合わなければ止めない(self) -> None:
+        sleeper = self.tmp / "sleeper.py"
+        sleeper.write_text(SLEEPER, encoding="utf-8")
+        proc = self.spawn(sleeper)
+        # 記録はこのプロセスの起動より前（= PID が使い回された別のプロセス）
+        self.write_raw_lock(pid=proc.pid, port=self.port, started_at=time.time() - 600)
+        original = launch_guard.process_command_line
+        launch_guard.process_command_line = lambda pid: ""
+        try:
+            result = process_manager.stop(force=True)
+        finally:
+            launch_guard.process_command_line = original
+        self.assertEqual(result.code, process_manager.EXIT_FAILED)
+        self.assertIsNone(proc.poll(), "無関係なプロセスを止めてしまった")
+
+
+class StopVerificationTests(GuardTestCase):
+    def test_終了を受け付けられてもプロセスが残っていれば_終わったと言わない(self) -> None:
+        # 終了の要求には答えて待ち受けを閉じるが、記録の PID（無関係なプロセス）は残る状況
+        sleeper = self.tmp / "other_app.py"
+        sleeper.write_text(SLEEPER, encoding="utf-8")
+        proc = self.spawn(sleeper)
+        self.run_server()
+        self.write_raw_lock(pid=proc.pid, port=self.port, token="tok",
+                            app_root=str(self.tmp / "AppRoot"))
+        original = process_manager.GRACEFUL_WAIT_SEC, process_manager.TERMINATE_WAIT_SEC
+        process_manager.GRACEFUL_WAIT_SEC, process_manager.TERMINATE_WAIT_SEC = 1.0, 1.0
+        try:
+            result = process_manager.stop(force=True)
+        finally:
+            process_manager.GRACEFUL_WAIT_SEC, process_manager.TERMINATE_WAIT_SEC = original
+        self.assertEqual(result.code, process_manager.EXIT_FAILED)
+        self.assertNotIn("正常に終了しました", result.message)
+        self.assertIsNone(proc.poll(), "確認できないプロセスを止めてしまった")
+        self.assertIsNotNone(launch_guard.read_lock(), "残っているのに記録を消した")

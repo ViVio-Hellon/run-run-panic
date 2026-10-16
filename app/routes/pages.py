@@ -12,13 +12,12 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from foundation.web import Request, Response, WebApp, html_response
+from foundation.web import TOKEN_SLOT, Request, Response, WebApp, html_response
 
 APP_DIR = Path(__file__).resolve().parent.parent
 TEMPLATE = APP_DIR / "templates" / "index.html"
 STATIC_DIR = APP_DIR / "static"
 
-TOKEN_SLOT = '<meta name="app-token" content="" />'
 
 
 def render_index(token: str) -> str:
