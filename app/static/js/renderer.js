@@ -17,6 +17,7 @@
     this.config = config || DC.CONFIG;
     this.coils = new DC.CoilRenderer(this.config);
     this.line = DC.LineRenderer ? new DC.LineRenderer(this.config.line, this.coils) : null;
+    this.maze = DC.MazeRenderer && this.config.maze ? new DC.MazeRenderer(this.config.maze) : null;
     this.width = 1;
     this.height = 1;
     this.dpr = 1;
@@ -132,11 +133,17 @@
       this.drawDecor(ctx, game.clock);
     } else {
       var lineMode = game.mode === 'line' && game.line && this.line;
+      var mazeMode = game.mode === 'maze' && game.maze && this.maze;
       if (lineMode) this.line.draw(ctx, game.line, game.clock);
+      if (mazeMode) {
+        this.maze.reducedMotion = this.reducedMotion;
+        this.maze.draw(ctx, game.maze, game.clock);
+      }
       this.drawCoils(ctx, game.coils);
       if (game.player.alive) this.drawPlayer(ctx, game.player, game.clock);
       this.drawParticles(ctx, game.particles);
       if (lineMode) this.line.drawPopups(ctx, game.line);
+      if (mazeMode) this.maze.drawPopups(ctx, game.maze);
     }
 
     if (game.flash > 0) {

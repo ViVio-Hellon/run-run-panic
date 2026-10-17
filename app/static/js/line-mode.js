@@ -25,27 +25,7 @@
 
   var STAGE = { WRAP: 0, WEIGH: 1, CRANE: 2, SHIP: 3, DONE: 4 };
 
-  // キーフレームの間を直線で補間する（t 以外の数値の項目すべて）
-  function interpolate(keys, time) {
-    var t = time > 0 ? time : 0;
-    var a = keys[keys.length - 1];
-    var b = a;
-    var f = 0;
-    for (var i = 0; i < keys.length - 1; i++) {
-      if (t < keys[i + 1].t) {
-        a = keys[i];
-        b = keys[i + 1];
-        f = (t - a.t) / (b.t - a.t);
-        break;
-      }
-    }
-    var out = {};
-    for (var key in a) {
-      if (key !== 't') out[key] = a[key] + (b[key] - a[key]) * f;
-    }
-    out.intensity = Math.min(1, t / keys[keys.length - 1].t);
-    return out;
-  }
+  var interpolate = U.interpolateKeys;
 
   // クレーンの吊り上げ高さ（作業の進み具合 0〜1 → 0〜1）。上げて、止めて、下ろす
   function craneLift(work) {

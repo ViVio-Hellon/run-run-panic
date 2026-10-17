@@ -25,9 +25,19 @@
       }
       return lineStores[minutes];
     }
+    // イライラ棒も、制限時間（梱包ラインと共通）ごとに自己ベストを持つ
+    var mazeStores = {};
+    function mazeStoreFor(minutes) {
+      if (!mazeStores[minutes]) {
+        mazeStores[minutes] = new DC.HighScoreStore(storage, DC.MazeMode.bestKey(cfg.maze, minutes));
+        mazeStores[minutes].load();
+      }
+      return mazeStores[minutes];
+    }
     var lineSettings = DC.readSetting(storage, cfg.line.settingsKey, {});
     var lineLimit = DC.LineMode.normalizeLimit(cfg.line, lineSettings.timeLimit);
     var lineStore = lineStoreFor(lineLimit);
+    var mazeStore = mazeStoreFor(lineLimit);
 
     if (root.matchMedia) {
       renderer.reducedMotion = root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -37,6 +47,7 @@
       config: cfg,
       store: store,
       lineStore: lineStore,
+      mazeStore: mazeStore,
       renderer: renderer,
       ui: ui,
       width: root.innerWidth,
@@ -86,15 +97,15 @@
       game.resetFrameClock();
     });
 
-    game.setLineTimeLimit(lineLimit, lineStore);
+    game.setLineTimeLimit(lineLimit, lineStore, mazeStore);
 
     ui.bind({
       onLimit: function (minutes) {
         if (game.state !== 'title') return;
         var m = DC.LineMode.normalizeLimit(cfg.line, minutes);
-        game.setLineTimeLimit(m, lineStoreFor(m));
+        game.setLineTimeLimit(m, lineStoreFor(m), mazeStoreFor(m));
         DC.writeSetting(storage, cfg.line.settingsKey, { timeLimit: m });
-        ui.showLineLimit(m, game.lineStore.best);
+        ui.showLineLimit(m, game.lineStore.best, game.mazeStore.best);
       },
       onStart: function (mode) {
         game.startGame(mode);
@@ -116,8 +127,8 @@
       }
     });
 
-    ui.showTitle(store.best, lineStore.best);
-    ui.showLineLimit(lineLimit, lineStore.best);
+    ui.showTitle(store.best, lineStore.best, mazeStore.best);
+    ui.showLineLimit(lineLimit, lineStore.best, mazeStore.best);
     game.startLoop();
 
     // 動作確認・デバッグ用に参照を公開（ゲームの動作には不要）

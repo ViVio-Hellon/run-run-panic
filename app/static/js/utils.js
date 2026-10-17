@@ -51,6 +51,29 @@
     return cx * cx + cy * cy;
   }
 
+  // キーフレームの間を直線で補間する（t 以外の数値の項目すべて）。
+  // intensity には、最後のキーフレームまでの進み具合（0〜1）を入れる
+  function interpolateKeys(keys, time) {
+    var t = time > 0 ? time : 0;
+    var a = keys[keys.length - 1];
+    var b = a;
+    var f = 0;
+    for (var i = 0; i < keys.length - 1; i++) {
+      if (t < keys[i + 1].t) {
+        a = keys[i];
+        b = keys[i + 1];
+        f = (t - a.t) / (b.t - a.t);
+        break;
+      }
+    }
+    var out = {};
+    for (var key in a) {
+      if (key !== 't') out[key] = a[key] + (b[key] - a[key]) * f;
+    }
+    out.intensity = Math.min(1, t / keys[keys.length - 1].t);
+    return out;
+  }
+
   // 再現性のある乱数（テスト用）。mulberry32
   function createRng(seed) {
     var a = seed >>> 0;
@@ -82,6 +105,7 @@
     randInt: randInt,
     pickWeighted: pickWeighted,
     distSqPointSegment: distSqPointSegment,
+    interpolateKeys: interpolateKeys,
     createRng: createRng,
     rgba: rgba,
     mixRgb: mixRgb

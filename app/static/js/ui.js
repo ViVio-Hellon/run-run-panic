@@ -24,6 +24,14 @@
       titleBest: $('title-best'),
       titleLineBest: $('title-line-best'),
       titleLineLimit: $('title-line-limit'),
+      titleMazeBest: $('title-maze-best'),
+      titleMazeLimit: $('title-maze-limit'),
+      mazeButton: $('maze-button'),
+      hudCourse: $('hud-course'),
+      hudProgress: $('hud-progress'),
+      hudMazeLeft: $('hud-maze-left'),
+      hudMazeLives: $('hud-maze-lives'),
+      resultCourse: $('result-course'),
       hudLeft: $('hud-left'),
       resultLimit: $('result-limit'),
       hudShipped: $('hud-shipped'),
@@ -47,8 +55,12 @@
       finishButton: $('finish-button'),
       titleButton: $('title-button')
     };
-    this.hudCache = { score: -1, time: '', best: -1, shipped: -1, lives: -1, left: '' };
+    this.hudCache = emptyHudCache();
     this.hintVisible = false;
+  }
+
+  function emptyHudCache() {
+    return { score: -1, time: '', best: -1, shipped: -1, lives: -1, left: '', course: '', progress: -1 };
   }
 
   // 残り時間の表示（m:ss）
@@ -79,6 +91,11 @@
         handlers.onStart('line');
       });
     }
+    if (el.mazeButton) {
+      el.mazeButton.addEventListener('click', function () {
+        handlers.onStart('maze');
+      });
+    }
     if (el.pauseButton) {
       el.pauseButton.addEventListener('click', function () {
         handlers.onPause();
@@ -103,11 +120,11 @@
   };
 
   UI.prototype.setMode = function (mode) {
-    this.body.setAttribute('data-mode', mode === 'line' ? 'line' : 'dodge');
+    this.body.setAttribute('data-mode', mode === 'line' || mode === 'maze' ? mode : 'dodge');
   };
 
-  // 選んでいる制限時間と、その制限時間での自己ベストを表示する
-  UI.prototype.showLineLimit = function (minutes, best) {
+  // 選んでいる制限時間と、その制限時間での自己ベスト（梱包ライン・イライラ棒）を表示する
+  UI.prototype.showLineLimit = function (minutes, best, mazeBest) {
     var buttons = this.doc.querySelectorAll('.limit-btn');
     for (var i = 0; i < buttons.length; i++) {
       var on = Number(buttons[i].getAttribute('data-minutes')) === minutes;
@@ -115,11 +132,14 @@
     }
     if (this.el.titleLineLimit) this.el.titleLineLimit.textContent = minutes + '分';
     if (this.el.titleLineBest && best !== undefined) this.el.titleLineBest.textContent = String(best);
+    if (this.el.titleMazeLimit) this.el.titleMazeLimit.textContent = minutes + '分';
+    if (this.el.titleMazeBest && mazeBest !== undefined) this.el.titleMazeBest.textContent = String(mazeBest);
   };
 
-  UI.prototype.showTitle = function (best, lineBest) {
+  UI.prototype.showTitle = function (best, lineBest, mazeBest) {
     this.el.titleBest.textContent = String(best);
     if (this.el.titleLineBest) this.el.titleLineBest.textContent = String(lineBest || 0);
+    if (this.el.titleMazeBest) this.el.titleMazeBest.textContent = String(mazeBest || 0);
     this.setLineHint(false);
     this.el.title.hidden = false;
     this.el.gameOver.hidden = true;
@@ -132,7 +152,7 @@
     this.el.title.hidden = true;
     this.el.gameOver.hidden = true;
     this.el.hud.hidden = false;
-    this.hudCache = { score: -1, time: '', best: -1, shipped: -1, lives: -1, left: '' };
+    this.hudCache = emptyHudCache();
     this.setState('playing');
     // ボタンにフォーカスが残っているとキー入力で誤操作するので外す
     if (this.doc.activeElement && this.doc.activeElement.blur) this.doc.activeElement.blur();
@@ -180,18 +200,56 @@
     }
     if (lives !== c.lives) {
       c.lives = lives;
-      var total = (root.DodgeChaos.CONFIG.line || {}).lives || 3;
-      el.hudLives.textContent = '';
-      for (var i = 0; i < total; i++) {
-        var dot = this.doc.createElement('i');
-        dot.className = 'hud-life' + (i < lives ? '' : ' hud-life--lost');
-        el.hudLives.appendChild(dot);
-      }
-      el.hudLives.setAttribute('aria-label', '残り ' + lives);
+      this.renderLives(el.hudLives, lives, (root.DodgeChaos.CONFIG.line || {}).lives || 3);
     }
     if (best !== c.best) {
       c.best = best;
       el.hudBest.textContent = String(best);
+    }
+  };
+
+  // 残りの回数を丸で表示する
+  UI.prototype.renderLives = function (box, lives, total) {
+    if (!box) return;
+    box.textContent = '';
+    for (var i = 0; i < total; i++) {
+      var dot = this.doc.createElement('i');
+      dot.className = 'hud-life' + (i < lives ? '' : ' hud-life--lost');
+      box.appendChild(dot);
+    }
+    box.setAttribute('aria-label', '残り ' + lives);
+  };
+
+  // イライラ棒の表示。s: { score, course, courses, progress(%), lives, best, remaining }
+  UI.prototype.updateMazeHud = function (s) {
+    var c = this.hudCache;
+    var el = this.el;
+    var left = formatLeft(s.remaining);
+    if (left !== c.left && el.hudMazeLeft) {
+      c.left = left;
+      el.hudMazeLeft.textContent = left;
+      el.hudMazeLeft.classList.toggle('hud-value--hurry', s.remaining <= 10);
+    }
+    if (s.score !== c.score) {
+      c.score = s.score;
+      el.hudScore.textContent = String(s.score);
+    }
+    var course = s.course + '/' + s.courses;
+    if (course !== c.course && el.hudCourse) {
+      c.course = course;
+      el.hudCourse.textContent = course;
+    }
+    if (s.progress !== c.progress && el.hudProgress) {
+      c.progress = s.progress;
+      el.hudProgress.textContent = s.progress + '%';
+    }
+    if (s.lives !== c.lives) {
+      c.lives = s.lives;
+      this.renderLives(el.hudMazeLives, s.lives, (root.DodgeChaos.CONFIG.maze || {}).lives || 3);
+    }
+    if (s.best !== c.best) {
+      c.best = s.best;
+      el.hudBest.textContent = String(s.best);
     }
   };
 
@@ -217,7 +275,17 @@
 
   UI.prototype.showDying = function (result) {
     if (result.mode === 'line') this.updateLineHud(result.score, result.shipped, 0, result.best, 0);
-    else this.updateHud(result.score, result.time, result.best);
+    else if (result.mode === 'maze') {
+      this.updateMazeHud({
+        score: result.score,
+        course: Math.min(result.cleared + 1, result.courses),
+        courses: result.courses,
+        progress: this.hudCache.progress < 0 ? 0 : this.hudCache.progress,
+        lives: 0,
+        best: result.best,
+        remaining: Math.max(0, result.timeLimit * 60 - result.time)
+      });
+    } else this.updateHud(result.score, result.time, result.best);
     this.setLineHint(false);
     this.setState('dying');
   };
@@ -228,10 +296,8 @@
     el.resultTime.textContent = formatTime(result.time);
     if (el.resultShipped) el.resultShipped.textContent = String(result.shipped || 0);
     if (el.resultLimit) el.resultLimit.textContent = (result.timeLimit || 0) + '分';
-    if (el.gameOverTitle) {
-      el.gameOverTitle.textContent =
-        result.reason === 'quit' ? 'FINISH' : result.reason === 'timeup' ? 'TIME UP' : result.mode === 'line' ? 'LINE STOP' : 'GAME OVER';
-    }
+    if (el.resultCourse) el.resultCourse.textContent = (result.cleared || 0) + '/' + (result.courses || 0);
+    if (el.gameOverTitle) el.gameOverTitle.textContent = UI.resultTitle(result);
     if (el.pause) el.pause.hidden = true;
     this.setLineHint(false);
     this.setMode(result.mode);
@@ -240,6 +306,14 @@
     el.hud.hidden = true;
     el.gameOver.hidden = false;
     this.setState('gameover');
+  };
+
+  // 結果画面の見出し
+  UI.resultTitle = function (result) {
+    if (result.reason === 'quit') return 'FINISH';
+    if (result.reason === 'timeup') return 'TIME UP';
+    if (result.reason === 'clear') return 'ALL CLEAR';
+    return result.mode === 'line' ? 'LINE STOP' : 'GAME OVER';
   };
 
   UI.prototype.setResultButtonsEnabled = function (enabled) {

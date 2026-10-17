@@ -111,6 +111,73 @@
       ]
     },
 
+    // 電流イライラ棒（SHOCK MAZE モード）
+    //   通路の中を START から GOAL まで進む。壁（通路の縁）に触れるか、外から飛んでくる
+    //   コイルに当たると「ビリッ」となり、最後に通ったチェックポイントからやり直す。
+    //   制限時間は梱包ラインと共通の設定（1〜5分）を使う
+    maze: {
+      storageKey: 'dodge-chaos.maze-best.v1',
+      lives: 3,
+      // 通路を置く範囲（画面の端からの余白。上は HUD の分を空ける）
+      marginTop: 92,
+      marginSide: 26,
+      marginBottom: 26,
+      // 通路の幅 = 範囲の短辺 × コースごとの width（minWidth〜コースごとの maxWidth に制限）
+      minWidth: 34,
+      maxWidth: 96,
+      // 隣り合う通路の間には、通路の幅の (1/gapRatio - 1) 倍以上の壁を残す
+      gapRatio: 0.62,
+      // プレイヤーの最高速度（px/秒）。速く動かしすぎて壁を飛び越えないように
+      playerMaxSpeed: 1100,
+      sampleStep: 3, // 壁との判定を取る間隔（px）。この細かさで移動の途中も確かめる
+      rearmDelay: 0.5, // ビリッとなってから、もう一度通電できるまでの秒数
+      firstCoilDelay: 1.6, // 通電してから最初のコイルが飛んでくるまでの秒数
+      score: { percent: 10, clear: 500, timeBonus: 10, lifeBonus: 300 },
+      // 難易度（この間を直線で補間）。coilInterval: 出現間隔(秒) / coilSpeed: 速度倍率
+      //   maxCoils: 同時に飛んでくる数の上限 / pairChance: 2個同時に飛んでくる確率
+      keyframes: [
+        { t: 0, coilInterval: 2.6, coilSpeed: 0.62, maxCoils: 4, pairChance: 0.12 },
+        { t: 60, coilInterval: 2.0, coilSpeed: 0.7, maxCoils: 6, pairChance: 0.22 },
+        { t: 120, coilInterval: 1.6, coilSpeed: 0.78, maxCoils: 8, pairChance: 0.32 },
+        { t: 180, coilInterval: 1.3, coilSpeed: 0.85, maxCoils: 10, pairChance: 0.4 },
+        { t: 300, coilInterval: 1.05, coilSpeed: 0.92, maxCoils: 12, pairChance: 0.48 }
+      ],
+      // 先のコースほど、コイルの出現間隔を短く・速くする割合（1コースごと）
+      courseStep: { interval: 0.12, speed: 0.08 },
+      // コース。points は範囲に対する位置（0〜1）。縦長の画面では縦横を入れ替えて置く
+      //   checkpoints: 通路の長さに対する位置（0〜1）
+      courses: [
+        {
+          name: 'COURSE 1',
+          width: 0.13,
+          maxWidth: 96,
+          checkpoints: [0.34, 0.67],
+          points: [[0, 0.75], [0.25, 0.75], [0.25, 0.25], [0.5, 0.25], [0.5, 0.75], [0.75, 0.75], [0.75, 0.25], [1, 0.25]]
+        },
+        {
+          name: 'COURSE 2',
+          width: 0.1,
+          maxWidth: 76,
+          checkpoints: [0.33, 0.66],
+          points: [[0, 0.1], [0.3, 0.1], [0.15, 0.45], [0.45, 0.45], [0.3, 0.9], [0.6, 0.9], [0.7, 0.2], [0.85, 0.2], [0.85, 0.85], [1, 0.85]]
+        },
+        {
+          name: 'COURSE 3',
+          width: 0.075,
+          maxWidth: 60,
+          checkpoints: [0.25, 0.5, 0.75],
+          points: [[0, 0.05], [1, 0.05], [1, 0.95], [0, 0.95], [0, 0.3], [0.8, 0.3], [0.8, 0.7], [0.22, 0.7], [0.22, 0.5], [0.62, 0.5]]
+        }
+      ],
+      colors: {
+        wire: [255, 214, 60], // 通電している縁（電流の黄色）
+        idle: [110, 130, 170], // 通電していない縁
+        start: [70, 230, 120],
+        check: [255, 196, 0],
+        goal: [255, 50, 70]
+      }
+    },
+
     // 難易度の推移（この間は線形補間するため急激な変化は起きない）
     //   interval: 出現間隔(秒) / speed: 速度倍率 / maxCoils: 同時出現数の上限 / scoreRate: 毎秒の加点
     difficulty: {

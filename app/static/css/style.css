@@ -436,11 +436,18 @@ body[data-state='playing'] * {
   outline: none;
 }
 
-/* ---------- モード（よける / 梱包ライン） ---------- */
+/* ---------- モード（よける / 梱包ライン / イライラ棒） ---------- */
 
-body[data-mode='dodge'] .only-line,
-body[data-mode='line'] .only-dodge {
+body:not([data-mode='line']) .only-line,
+body:not([data-mode='dodge']) .only-dodge,
+body:not([data-mode='maze']) .only-maze,
+body[data-mode='dodge'] .only-timed {
   display: none !important;
+}
+
+/* モードのカードが3つ並ぶよう、タイトル画面だけ横幅を広げる */
+.screen--title .panel {
+  max-width: 980px;
 }
 
 .mode-row {
@@ -483,6 +490,32 @@ body[data-mode='line'] .only-dodge {
   background: #46e678;
   box-shadow: 0 0 18px rgba(70, 230, 120, 0.9), 0 0 42px rgba(70, 230, 120, 0.45);
   text-shadow: none;
+}
+
+.neon-button.neon-button--maze {
+  font-size: 20px;
+  color: #ffe27a;
+  border-color: #ffd63c;
+  box-shadow: 0 0 10px rgba(255, 214, 60, 0.45), inset 0 0 10px rgba(255, 214, 60, 0.2);
+  text-shadow: 0 0 8px rgba(255, 214, 60, 0.9);
+}
+
+.neon-button.neon-button--maze:hover:not(:disabled),
+.neon-button.neon-button--maze:focus-visible {
+  color: #1a1400;
+  background: #ffd63c;
+  box-shadow: 0 0 18px rgba(255, 214, 60, 0.9), 0 0 42px rgba(255, 214, 60, 0.45);
+  text-shadow: none;
+}
+
+.hud-lives--maze .hud-life {
+  border-color: #ffd63c;
+  box-shadow: 0 0 8px rgba(255, 214, 60, 0.8);
+}
+
+.hud-lives--maze .hud-life--lost {
+  border-color: rgba(143, 163, 199, 0.3);
+  box-shadow: none;
 }
 
 .howto b {
@@ -566,7 +599,8 @@ body[data-mode='line'] .only-dodge {
 }
 
 /* ラインモードの結果画面：明るいラインの線が結果の文字に重ならないよう、背景を濃くする */
-body[data-mode='line'] .screen--gameover {
+body[data-mode='line'] .screen--gameover,
+body[data-mode='maze'] .screen--gameover {
   background: radial-gradient(ellipse at center, rgba(10, 4, 22, 0.9) 0%, rgba(2, 3, 10, 0.95) 100%);
 }
 
@@ -683,4 +717,26 @@ body[data-mode='line'] .screen--gameover {
   color: #ff6b7d;
   text-shadow: 0 0 6px rgba(255, 70, 90, 0.9), 0 0 18px rgba(255, 70, 90, 0.45);
   animation: pulse 0.5s ease-in-out infinite alternate;
+}
+
+/* ---------- 狭い画面の HUD（イライラ棒は項目が多いので詰める） ---------- */
+
+@media (max-width: 760px) {
+  .hud-item--line {
+    gap: 12px;
+  }
+
+  .hud-label {
+    letter-spacing: 0.12em;
+  }
+
+  body[data-mode='maze'] .hud-value {
+    font-size: 18px;
+  }
+
+  body[data-mode='maze'] .hud-life {
+    width: 13px;
+    height: 13px;
+    border-width: 2px;
+  }
 }

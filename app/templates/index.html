@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DODGE CHAOS</title>
-    <meta name="description" content="マウスで操作する見下ろし型サバイバルゲーム。四方から迫る金属コイルを避けて生き残れ。" />
+    <meta name="description" content="マウスで操作する見下ろし型サバイバルゲーム。四方から迫る金属コイルを避けて生き残れ。梱包ラインと電流イライラ棒のモードもあります。" />
     <meta name="theme-color" content="#05060f" />
     <!--
       バックエンド（start_app.py）から配信されたときだけ、サーバーが content に接続用の鍵を入れる。
@@ -42,6 +42,24 @@
             <span id="hud-lives" class="hud-lives" aria-label="残り"></span>
           </div>
         </div>
+        <div class="hud-item hud-item--line only-maze">
+          <div class="hud-pair">
+            <span class="hud-label">COURSE</span>
+            <span id="hud-course" class="hud-value">1/3</span>
+          </div>
+          <div class="hud-pair">
+            <span class="hud-label">PROGRESS</span>
+            <span id="hud-progress" class="hud-value">0%</span>
+          </div>
+          <div class="hud-pair">
+            <span class="hud-label">TIME LEFT</span>
+            <span id="hud-maze-left" class="hud-value">3:00</span>
+          </div>
+          <div class="hud-pair">
+            <span class="hud-label">LIFE</span>
+            <span id="hud-maze-lives" class="hud-lives hud-lives--maze" aria-label="残り"></span>
+          </div>
+        </div>
         <div class="hud-item hud-item--best">
           <span class="hud-label">BEST</span>
           <span id="hud-best" class="hud-value">0</span>
@@ -66,16 +84,21 @@
             <div class="mode-card">
               <button id="line-button" class="neon-button neon-button--line" type="button">PACKING LINE</button>
               <p class="mode-desc">梱包ラインのコイルを守って出荷する</p>
-              <div class="limit-picker" role="group" aria-label="制限時間">
-                <span class="limit-label">制限時間</span>
-                <button type="button" class="limit-btn" data-minutes="1" aria-pressed="false">1分</button>
-                <button type="button" class="limit-btn" data-minutes="2" aria-pressed="false">2分</button>
-                <button type="button" class="limit-btn" data-minutes="3" aria-pressed="true">3分</button>
-                <button type="button" class="limit-btn" data-minutes="4" aria-pressed="false">4分</button>
-                <button type="button" class="limit-btn" data-minutes="5" aria-pressed="false">5分</button>
-              </div>
               <p class="best-line">BEST <span id="title-line-limit" class="best-limit">3分</span> <span id="title-line-best" class="best-value">0</span></p>
             </div>
+            <div class="mode-card">
+              <button id="maze-button" class="neon-button neon-button--maze" type="button">SHOCK MAZE</button>
+              <p class="mode-desc">電流イライラ棒。壁にもコイルにも触れずにゴールへ</p>
+              <p class="best-line">BEST <span id="title-maze-limit" class="best-limit">3分</span> <span id="title-maze-best" class="best-value">0</span></p>
+            </div>
+          </div>
+          <div class="limit-picker" role="group" aria-label="制限時間（PACKING LINE と SHOCK MAZE）">
+            <span class="limit-label">制限時間（PACKING LINE・SHOCK MAZE）</span>
+            <button type="button" class="limit-btn" data-minutes="1" aria-pressed="false">1分</button>
+            <button type="button" class="limit-btn" data-minutes="2" aria-pressed="false">2分</button>
+            <button type="button" class="limit-btn" data-minutes="3" aria-pressed="true">3分</button>
+            <button type="button" class="limit-btn" data-minutes="4" aria-pressed="false">4分</button>
+            <button type="button" class="limit-btn" data-minutes="5" aria-pressed="false">5分</button>
           </div>
           <ul class="howto">
             <li>途中でやめるときは <b>Esc</b> キー（または右上の「一時停止」）→「終了して結果を見る」</li>
@@ -83,6 +106,8 @@
             <li><b>GAME START</b>：コイルに触れるとゲームオーバー。長く生き残るほどスコアが伸びます</li>
             <li><b>PACKING LINE</b>：止まった工程をクリック（①緑 1周 → ②黄 計量 → ③黒 吊り上げ → ④赤 出荷）。
               飛んでくるコイルには自分から当たって壊し、ラインのコイルを守ります。制限時間まで出荷を続けます</li>
+            <li><b>SHOCK MAZE</b>：START の円にカーソルを合わせると通電。通路の縁（壁）や飛んでくるコイルに触れると
+              ビリッとなり、最後に通ったチェックポイントからやり直し。3回で終了、3コース抜ければ ALL CLEAR</li>
           </ul>
           <button id="quit-app-button" class="quit-app-button" type="button" hidden>アプリを終了</button>
         </div>
@@ -133,7 +158,11 @@
               <dt>SHIPPED</dt>
               <dd id="result-shipped">0</dd>
             </div>
-            <div class="result-row only-line">
+            <div class="result-row only-maze">
+              <dt>COURSE</dt>
+              <dd id="result-course">0/3</dd>
+            </div>
+            <div class="result-row only-timed">
               <dt>LIMIT</dt>
               <dd id="result-limit">3分</dd>
             </div>
@@ -160,8 +189,10 @@
     <script src="../static/js/difficulty.js"></script>
     <script src="../static/js/spawner.js"></script>
     <script src="../static/js/line-mode.js"></script>
+    <script src="../static/js/maze-mode.js"></script>
     <script src="../static/js/coil-renderer.js"></script>
     <script src="../static/js/line-renderer.js"></script>
+    <script src="../static/js/maze-renderer.js"></script>
     <script src="../static/js/renderer.js"></script>
     <script src="../static/js/ui.js"></script>
     <script src="../static/js/game.js"></script>

@@ -1,6 +1,6 @@
 {
   "name": "dodge-chaos",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "description": "マウスで操作する見下ろし型サバイバルゲーム（HTML Canvas / JavaScript）",
   "scripts": {

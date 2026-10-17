@@ -4,6 +4,7 @@
  * モード:
  *   dodge … コイルをよけて生き残る（GAME START）
  *   line  … コイル梱包ラインを守って出荷する（PACKING LINE / line-mode.js）
+ *   maze  … 電流イライラ棒。壁とコイルに触れずに通路を抜ける（SHOCK MAZE / maze-mode.js）
  *
  * 状態遷移（どちらのモードも共通）:
  *   title --(開始ボタン)--> playing --(終了条件)--> dying --(演出後)--> gameover
@@ -31,7 +32,8 @@
 
   /*
    * options: {
-   *   width, height, store (よけるモードの HighScoreStore), lineStore (ラインモード用), renderer, ui,
+   *   width, height, store (よけるモードの HighScoreStore), lineStore (ラインモード用),
+   *   mazeStore (イライラ棒用), renderer, ui,
    *   rng, requestFrame, cancelFrame, config
    * }
    */
@@ -39,6 +41,7 @@
     var cfg = (this.config = options.config || DC.CONFIG);
     this.store = options.store;
     this.lineStore = options.lineStore || new DC.HighScoreStore(null, cfg.line.storageKey);
+    this.mazeStore = options.mazeStore || new DC.HighScoreStore(null, cfg.maze ? cfg.maze.storageKey : 'maze');
     this.renderer = options.renderer || null;
     this.ui = options.ui || null;
     this.rng = options.rng || Math.random;
@@ -75,6 +78,7 @@
     this.difficulty = DC.getDifficulty(0, cfg.difficulty);
     this.stats = { runs: 0, spawned: 0, frames: 0 };
     this.line = DC.LineMode ? new DC.LineMode(this) : null;
+    this.maze = DC.MazeMode && cfg.maze ? new DC.MazeMode(this) : null;
 
     this.loopRunning = false;
     this.frameId = null;
@@ -166,6 +170,7 @@
   Game.prototype.startGame = function (mode) {
     if (!this.canStart()) return false;
     if (mode === 'line' && this.line) this.mode = 'line';
+    else if (mode === 'maze' && this.maze) this.mode = 'maze';
     else if (mode === 'dodge') this.mode = 'dodge';
     this.resetRun();
     this.state = STATE.PLAYING;
@@ -179,7 +184,9 @@
   };
 
   Game.prototype.storeFor = function (mode) {
-    return mode === 'line' ? this.lineStore : this.store;
+    if (mode === 'line') return this.lineStore;
+    if (mode === 'maze') return this.mazeStore;
+    return this.store;
   };
 
   Game.prototype.updateHud = function () {
@@ -188,6 +195,17 @@
       var line = this.line;
       this.ui.updateLineHud(line.score, line.shipped, line.lives, Math.max(this.lineStore.best, line.score), line.remaining());
       if (this.ui.setLineHint) this.ui.setLineHint(line.time < 10);
+    } else if (this.mode === 'maze') {
+      var maze = this.maze;
+      this.ui.updateMazeHud({
+        score: maze.score,
+        course: Math.min(maze.courseIndex + 1, maze.courseCount()),
+        courses: maze.courseCount(),
+        progress: Math.floor(maze.progressRatio() * 100),
+        lives: maze.lives,
+        best: Math.max(this.mazeStore.best, maze.score),
+        remaining: maze.remaining()
+      });
     } else {
       this.ui.updateHud(Math.floor(this.score), this.time, Math.max(this.store.best, Math.floor(this.score)));
     }
@@ -220,7 +238,7 @@
     return this.endRun('quit');
   };
 
-  // 演出なしで結果画面へ進む。reason: 'quit'（途中で終了）/ 'timeup'（制限時間）
+  // 演出なしで結果画面へ進む。reason: 'quit'（途中で終了）/ 'timeup'（制限時間）/ 'clear'（全コース突破）
   Game.prototype.endRun = function (reason) {
     if (this.state !== STATE.PAUSED && this.state !== STATE.PLAYING) return false;
     this.recordResult(null, reason);
@@ -229,11 +247,14 @@
     return true;
   };
 
-  // 梱包ラインの制限時間（分）を変える。自己ベストは制限時間ごとなので記録先も切り替える
-  Game.prototype.setLineTimeLimit = function (minutes, store) {
+  // 制限時間（分）を変える（梱包ラインとイライラ棒で共通）。
+  // 自己ベストは制限時間ごとなので、記録先も切り替える
+  Game.prototype.setLineTimeLimit = function (minutes, store, mazeStore) {
     if (!this.line) return null;
     var m = this.line.setTimeLimit(minutes);
     if (store) this.lineStore = store;
+    if (this.maze) this.maze.setTimeLimit(m);
+    if (mazeStore) this.mazeStore = mazeStore;
     return m;
   };
 
@@ -252,7 +273,7 @@
     this.player.trail.length = 0;
     this.flash = 0;
     this.shake = 0;
-    if (this.ui) this.ui.showTitle(this.store.best, this.lineStore.best);
+    if (this.ui) this.ui.showTitle(this.store.best, this.lineStore.best, this.mazeStore.best);
     return true;
   };
 
@@ -272,6 +293,7 @@
     this.difficulty = DC.getDifficulty(0, this.config.difficulty);
     this.spawner.reset();
     if (this.line) this.line.reset();
+    if (this.maze) this.maze.reset();
 
     p.x = this.pointer.known ? this.pointer.x : this.width / 2;
     p.y = this.pointer.known ? this.pointer.y : this.height / 2;
@@ -295,6 +317,7 @@
       var h = dt / steps;
       for (var i = 0; i < steps && this.state === STATE.PLAYING; i++) {
         if (this.mode === 'line') this.line.step(h);
+        else if (this.mode === 'maze') this.maze.step(h);
         else this.stepPlaying(h);
       }
       this.pushTrail();
@@ -330,15 +353,26 @@
     if (hit) this.triggerGameOver(hit);
   };
 
-  Game.prototype.updatePlayer = function (h) {
+  // maxSpeed（px/秒）を渡すと、それより速くは動かない（イライラ棒で壁を飛び越えないように）
+  Game.prototype.updatePlayer = function (h, maxSpeed) {
     var p = this.player;
     var r = p.radius;
     var tx = U.clamp(this.pointer.x, r, this.width - r);
     var ty = U.clamp(this.pointer.y, r, this.height - r);
     // 指数的な追従：フレームレートに関係なく同じ速さで滑らかに近づく
     var k = 1 - Math.exp(-this.config.player.followRate * h);
-    p.x += (tx - p.x) * k;
-    p.y += (ty - p.y) * k;
+    var mx = (tx - p.x) * k;
+    var my = (ty - p.y) * k;
+    if (maxSpeed > 0) {
+      var len = Math.sqrt(mx * mx + my * my);
+      var cap = maxSpeed * h;
+      if (len > cap) {
+        mx *= cap / len;
+        my *= cap / len;
+      }
+    }
+    p.x += mx;
+    p.y += my;
     if (Math.abs(tx - p.x) < 0.05) p.x = tx;
     if (Math.abs(ty - p.y) < 0.05) p.y = ty;
     this.clampPlayer();
@@ -443,11 +477,13 @@
     if (this.ui) this.ui.showDying(this.lastResult);
   };
 
-  // 結果をまとめて、自己ベストを記録する。reason: 'over'（ゲームオーバー）/ 'quit'（途中で終了）
+  // 結果をまとめて、自己ベストを記録する。
+  // reason: 'over'（ゲームオーバー）/ 'quit'（途中で終了）/ 'timeup'（制限時間）/ 'clear'（全コース突破）
   Game.prototype.recordResult = function (hitCoil, reason) {
     var isLine = this.mode === 'line';
+    var isMaze = this.mode === 'maze';
     var store = this.storeFor(this.mode);
-    var finalScore = isLine ? this.line.score : Math.floor(this.score);
+    var finalScore = isLine ? this.line.score : isMaze ? this.maze.score : Math.floor(this.score);
     var isNewBest = store.submit(finalScore);
     this.lastResult = {
       mode: this.mode,
@@ -455,7 +491,9 @@
       score: finalScore,
       time: this.time,
       shipped: isLine ? this.line.shipped : 0,
-      timeLimit: isLine ? this.line.timeLimitMinutes : 0,
+      timeLimit: isLine ? this.line.timeLimitMinutes : isMaze ? this.maze.timeLimitMinutes : 0,
+      cleared: isMaze ? this.maze.cleared : 0,
+      courses: isMaze ? this.maze.courseCount() : 0,
       best: store.best,
       isNewBest: isNewBest,
       hitCoilId: hitCoil ? hitCoil.id : null
