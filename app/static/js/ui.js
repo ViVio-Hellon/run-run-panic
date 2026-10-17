@@ -27,6 +27,13 @@
       titleMazeBest: $('title-maze-best'),
       titleMazeLimit: $('title-maze-limit'),
       mazeButton: $('maze-button'),
+      forkButton: $('fork-button'),
+      titleForkBest: $('title-fork-best'),
+      titleForkLimit: $('title-fork-limit'),
+      hudDelivered: $('hud-delivered'),
+      hudForkLeft: $('hud-fork-left'),
+      hudForkLives: $('hud-fork-lives'),
+      resultDelivered: $('result-delivered'),
       hudCourse: $('hud-course'),
       hudProgress: $('hud-progress'),
       hudMazeLeft: $('hud-maze-left'),
@@ -60,7 +67,7 @@
   }
 
   function emptyHudCache() {
-    return { score: -1, time: '', best: -1, shipped: -1, lives: -1, left: '', course: '', progress: -1 };
+    return { score: -1, time: '', best: -1, shipped: -1, lives: -1, left: '', course: '', progress: -1, delivered: -1 };
   }
 
   // 残り時間の表示（m:ss）
@@ -96,6 +103,11 @@
         handlers.onStart('maze');
       });
     }
+    if (el.forkButton) {
+      el.forkButton.addEventListener('click', function () {
+        handlers.onStart('fork');
+      });
+    }
     if (el.pauseButton) {
       el.pauseButton.addEventListener('click', function () {
         handlers.onPause();
@@ -120,11 +132,11 @@
   };
 
   UI.prototype.setMode = function (mode) {
-    this.body.setAttribute('data-mode', mode === 'line' || mode === 'maze' ? mode : 'dodge');
+    this.body.setAttribute('data-mode', mode === 'line' || mode === 'maze' || mode === 'fork' ? mode : 'dodge');
   };
 
   // 選んでいる制限時間と、その制限時間での自己ベスト（梱包ライン・イライラ棒）を表示する
-  UI.prototype.showLineLimit = function (minutes, best, mazeBest) {
+  UI.prototype.showLineLimit = function (minutes, best, mazeBest, forkBest) {
     var buttons = this.doc.querySelectorAll('.limit-btn');
     for (var i = 0; i < buttons.length; i++) {
       var on = Number(buttons[i].getAttribute('data-minutes')) === minutes;
@@ -134,12 +146,15 @@
     if (this.el.titleLineBest && best !== undefined) this.el.titleLineBest.textContent = String(best);
     if (this.el.titleMazeLimit) this.el.titleMazeLimit.textContent = minutes + '分';
     if (this.el.titleMazeBest && mazeBest !== undefined) this.el.titleMazeBest.textContent = String(mazeBest);
+    if (this.el.titleForkLimit) this.el.titleForkLimit.textContent = minutes + '分';
+    if (this.el.titleForkBest && forkBest !== undefined) this.el.titleForkBest.textContent = String(forkBest);
   };
 
-  UI.prototype.showTitle = function (best, lineBest, mazeBest) {
+  UI.prototype.showTitle = function (best, lineBest, mazeBest, forkBest) {
     this.el.titleBest.textContent = String(best);
     if (this.el.titleLineBest) this.el.titleLineBest.textContent = String(lineBest || 0);
     if (this.el.titleMazeBest) this.el.titleMazeBest.textContent = String(mazeBest || 0);
+    if (this.el.titleForkBest) this.el.titleForkBest.textContent = String(forkBest || 0);
     this.setLineHint(false);
     this.el.title.hidden = false;
     this.el.gameOver.hidden = true;
@@ -253,6 +268,34 @@
     }
   };
 
+  // フォークリフトの表示。s: { score, delivered, lives, best, remaining }
+  UI.prototype.updateForkHud = function (s) {
+    var c = this.hudCache;
+    var el = this.el;
+    var left = formatLeft(s.remaining);
+    if (left !== c.left && el.hudForkLeft) {
+      c.left = left;
+      el.hudForkLeft.textContent = left;
+      el.hudForkLeft.classList.toggle('hud-value--hurry', s.remaining <= 10);
+    }
+    if (s.score !== c.score) {
+      c.score = s.score;
+      el.hudScore.textContent = String(s.score);
+    }
+    if (s.delivered !== c.delivered && el.hudDelivered) {
+      c.delivered = s.delivered;
+      el.hudDelivered.textContent = String(s.delivered);
+    }
+    if (s.lives !== c.lives) {
+      c.lives = s.lives;
+      this.renderLives(el.hudForkLives, s.lives, (root.DodgeChaos.CONFIG.forklift || {}).lives || 3);
+    }
+    if (s.best !== c.best) {
+      c.best = s.best;
+      el.hudBest.textContent = String(s.best);
+    }
+  };
+
   UI.prototype.showPause = function () {
     if (!this.el.pause) return;
     this.el.pause.hidden = false;
@@ -285,6 +328,14 @@
         best: result.best,
         remaining: Math.max(0, result.timeLimit * 60 - result.time)
       });
+    } else if (result.mode === 'fork') {
+      this.updateForkHud({
+        score: result.score,
+        delivered: result.delivered,
+        lives: 0,
+        best: result.best,
+        remaining: Math.max(0, result.timeLimit * 60 - result.time)
+      });
     } else this.updateHud(result.score, result.time, result.best);
     this.setLineHint(false);
     this.setState('dying');
@@ -296,6 +347,7 @@
     el.resultTime.textContent = formatTime(result.time);
     if (el.resultShipped) el.resultShipped.textContent = String(result.shipped || 0);
     if (el.resultLimit) el.resultLimit.textContent = (result.timeLimit || 0) + '分';
+    if (el.resultDelivered) el.resultDelivered.textContent = String(result.delivered || 0);
     if (el.resultCourse) el.resultCourse.textContent = (result.cleared || 0) + '/' + (result.courses || 0);
     if (el.gameOverTitle) el.gameOverTitle.textContent = UI.resultTitle(result);
     if (el.pause) el.pause.hidden = true;

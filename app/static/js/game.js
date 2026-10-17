@@ -5,6 +5,7 @@
  *   dodge … コイルをよけて生き残る（GAME START）
  *   line  … コイル梱包ラインを守って出荷する（PACKING LINE / line-mode.js）
  *   maze  … 電流イライラ棒。壁とコイルに触れずに通路を抜ける（SHOCK MAZE / maze-mode.js）
+ *   fork  … フォークリフトでコイルを運ぶ。速すぎても遅すぎてもだめ（FORKLIFT / forklift-mode.js）
  *
  * 状態遷移（どちらのモードも共通）:
  *   title --(開始ボタン)--> playing --(終了条件)--> dying --(演出後)--> gameover
@@ -33,7 +34,7 @@
   /*
    * options: {
    *   width, height, store (よけるモードの HighScoreStore), lineStore (ラインモード用),
-   *   mazeStore (イライラ棒用), renderer, ui,
+   *   mazeStore (イライラ棒用), forkStore (フォークリフト用), renderer, ui,
    *   rng, requestFrame, cancelFrame, config
    * }
    */
@@ -42,6 +43,7 @@
     this.store = options.store;
     this.lineStore = options.lineStore || new DC.HighScoreStore(null, cfg.line.storageKey);
     this.mazeStore = options.mazeStore || new DC.HighScoreStore(null, cfg.maze ? cfg.maze.storageKey : 'maze');
+    this.forkStore = options.forkStore || new DC.HighScoreStore(null, cfg.forklift ? cfg.forklift.storageKey : 'fork');
     this.renderer = options.renderer || null;
     this.ui = options.ui || null;
     this.rng = options.rng || Math.random;
@@ -79,6 +81,7 @@
     this.stats = { runs: 0, spawned: 0, frames: 0 };
     this.line = DC.LineMode ? new DC.LineMode(this) : null;
     this.maze = DC.MazeMode && cfg.maze ? new DC.MazeMode(this) : null;
+    this.fork = DC.ForkliftMode && cfg.forklift ? new DC.ForkliftMode(this) : null;
 
     this.loopRunning = false;
     this.frameId = null;
@@ -171,6 +174,7 @@
     if (!this.canStart()) return false;
     if (mode === 'line' && this.line) this.mode = 'line';
     else if (mode === 'maze' && this.maze) this.mode = 'maze';
+    else if (mode === 'fork' && this.fork) this.mode = 'fork';
     else if (mode === 'dodge') this.mode = 'dodge';
     this.resetRun();
     this.state = STATE.PLAYING;
@@ -186,6 +190,7 @@
   Game.prototype.storeFor = function (mode) {
     if (mode === 'line') return this.lineStore;
     if (mode === 'maze') return this.mazeStore;
+    if (mode === 'fork') return this.forkStore;
     return this.store;
   };
 
@@ -195,6 +200,15 @@
       var line = this.line;
       this.ui.updateLineHud(line.score, line.shipped, line.lives, Math.max(this.lineStore.best, line.score), line.remaining());
       if (this.ui.setLineHint) this.ui.setLineHint(line.time < 10);
+    } else if (this.mode === 'fork') {
+      var fork = this.fork;
+      this.ui.updateForkHud({
+        score: fork.score,
+        delivered: fork.delivered,
+        lives: fork.lives,
+        best: Math.max(this.forkStore.best, fork.score),
+        remaining: fork.remaining()
+      });
     } else if (this.mode === 'maze') {
       var maze = this.maze;
       this.ui.updateMazeHud({
@@ -249,12 +263,14 @@
 
   // 制限時間（分）を変える（梱包ラインとイライラ棒で共通）。
   // 自己ベストは制限時間ごとなので、記録先も切り替える
-  Game.prototype.setLineTimeLimit = function (minutes, store, mazeStore) {
+  Game.prototype.setLineTimeLimit = function (minutes, store, mazeStore, forkStore) {
     if (!this.line) return null;
     var m = this.line.setTimeLimit(minutes);
     if (store) this.lineStore = store;
     if (this.maze) this.maze.setTimeLimit(m);
     if (mazeStore) this.mazeStore = mazeStore;
+    if (this.fork) this.fork.setTimeLimit(m);
+    if (forkStore) this.forkStore = forkStore;
     return m;
   };
 
@@ -273,7 +289,7 @@
     this.player.trail.length = 0;
     this.flash = 0;
     this.shake = 0;
-    if (this.ui) this.ui.showTitle(this.store.best, this.lineStore.best, this.mazeStore.best);
+    if (this.ui) this.ui.showTitle(this.store.best, this.lineStore.best, this.mazeStore.best, this.forkStore.best);
     return true;
   };
 
@@ -294,6 +310,7 @@
     this.spawner.reset();
     if (this.line) this.line.reset();
     if (this.maze) this.maze.reset();
+    if (this.fork) this.fork.reset();
 
     p.x = this.pointer.known ? this.pointer.x : this.width / 2;
     p.y = this.pointer.known ? this.pointer.y : this.height / 2;
@@ -318,6 +335,7 @@
       for (var i = 0; i < steps && this.state === STATE.PLAYING; i++) {
         if (this.mode === 'line') this.line.step(h);
         else if (this.mode === 'maze') this.maze.step(h);
+        else if (this.mode === 'fork') this.fork.step(h);
         else this.stepPlaying(h);
       }
       this.pushTrail();
@@ -482,8 +500,10 @@
   Game.prototype.recordResult = function (hitCoil, reason) {
     var isLine = this.mode === 'line';
     var isMaze = this.mode === 'maze';
+    var isFork = this.mode === 'fork';
     var store = this.storeFor(this.mode);
-    var finalScore = isLine ? this.line.score : isMaze ? this.maze.score : Math.floor(this.score);
+    var finalScore = isLine ? this.line.score : isMaze ? this.maze.score : isFork ? this.fork.score : Math.floor(this.score);
+    var limited = isLine ? this.line : isMaze ? this.maze : isFork ? this.fork : null;
     var isNewBest = store.submit(finalScore);
     this.lastResult = {
       mode: this.mode,
@@ -491,7 +511,8 @@
       score: finalScore,
       time: this.time,
       shipped: isLine ? this.line.shipped : 0,
-      timeLimit: isLine ? this.line.timeLimitMinutes : isMaze ? this.maze.timeLimitMinutes : 0,
+      timeLimit: limited ? limited.timeLimitMinutes : 0,
+      delivered: isFork ? this.fork.delivered : 0,
       cleared: isMaze ? this.maze.cleared : 0,
       courses: isMaze ? this.maze.courseCount() : 0,
       best: store.best,

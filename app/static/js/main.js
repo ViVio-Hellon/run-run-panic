@@ -34,10 +34,19 @@
       }
       return mazeStores[minutes];
     }
+    var forkStores = {};
+    function forkStoreFor(minutes) {
+      if (!forkStores[minutes]) {
+        forkStores[minutes] = new DC.HighScoreStore(storage, DC.ForkliftMode.bestKey(cfg.forklift, minutes));
+        forkStores[minutes].load();
+      }
+      return forkStores[minutes];
+    }
     var lineSettings = DC.readSetting(storage, cfg.line.settingsKey, {});
     var lineLimit = DC.LineMode.normalizeLimit(cfg.line, lineSettings.timeLimit);
     var lineStore = lineStoreFor(lineLimit);
     var mazeStore = mazeStoreFor(lineLimit);
+    var forkStore = forkStoreFor(lineLimit);
 
     if (root.matchMedia) {
       renderer.reducedMotion = root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,6 +57,7 @@
       store: store,
       lineStore: lineStore,
       mazeStore: mazeStore,
+      forkStore: forkStore,
       renderer: renderer,
       ui: ui,
       width: root.innerWidth,
@@ -97,15 +107,15 @@
       game.resetFrameClock();
     });
 
-    game.setLineTimeLimit(lineLimit, lineStore, mazeStore);
+    game.setLineTimeLimit(lineLimit, lineStore, mazeStore, forkStore);
 
     ui.bind({
       onLimit: function (minutes) {
         if (game.state !== 'title') return;
         var m = DC.LineMode.normalizeLimit(cfg.line, minutes);
-        game.setLineTimeLimit(m, lineStoreFor(m), mazeStoreFor(m));
+        game.setLineTimeLimit(m, lineStoreFor(m), mazeStoreFor(m), forkStoreFor(m));
         DC.writeSetting(storage, cfg.line.settingsKey, { timeLimit: m });
-        ui.showLineLimit(m, game.lineStore.best, game.mazeStore.best);
+        ui.showLineLimit(m, game.lineStore.best, game.mazeStore.best, game.forkStore.best);
       },
       onStart: function (mode) {
         game.startGame(mode);
@@ -127,8 +137,8 @@
       }
     });
 
-    ui.showTitle(store.best, lineStore.best, mazeStore.best);
-    ui.showLineLimit(lineLimit, lineStore.best, mazeStore.best);
+    ui.showTitle(store.best, lineStore.best, mazeStore.best, forkStore.best);
+    ui.showLineLimit(lineLimit, lineStore.best, mazeStore.best, forkStore.best);
     game.startLoop();
 
     // 動作確認・デバッグ用に参照を公開（ゲームの動作には不要）

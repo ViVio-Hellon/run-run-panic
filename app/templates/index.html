@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DODGE CHAOS</title>
-    <meta name="description" content="マウスで操作する見下ろし型サバイバルゲーム。四方から迫る金属コイルを避けて生き残れ。梱包ラインと電流イライラ棒のモードもあります。" />
+    <meta name="description" content="マウスで操作する見下ろし型サバイバルゲーム。四方から迫る金属コイルを避けて生き残れ。梱包ライン・電流イライラ棒・フォークリフト運搬のモードもあります。" />
     <meta name="theme-color" content="#05060f" />
     <!--
       バックエンド（start_app.py）から配信されたときだけ、サーバーが content に接続用の鍵を入れる。
@@ -60,6 +60,20 @@
             <span id="hud-maze-lives" class="hud-lives hud-lives--maze" aria-label="残り"></span>
           </div>
         </div>
+        <div class="hud-item hud-item--line only-fork">
+          <div class="hud-pair">
+            <span class="hud-label">DELIVERED</span>
+            <span id="hud-delivered" class="hud-value">0</span>
+          </div>
+          <div class="hud-pair">
+            <span class="hud-label">TIME LEFT</span>
+            <span id="hud-fork-left" class="hud-value">3:00</span>
+          </div>
+          <div class="hud-pair">
+            <span class="hud-label">MISS</span>
+            <span id="hud-fork-lives" class="hud-lives hud-lives--fork" aria-label="残り"></span>
+          </div>
+        </div>
         <div class="hud-item hud-item--best">
           <span class="hud-label">BEST</span>
           <span id="hud-best" class="hud-value">0</span>
@@ -88,12 +102,17 @@
             </div>
             <div class="mode-card">
               <button id="maze-button" class="neon-button neon-button--maze" type="button">SHOCK MAZE</button>
-              <p class="mode-desc">電流イライラ棒。壁にもコイルにも触れずにゴールへ</p>
+              <p class="mode-desc">電流イライラ棒。壁に触れずにゴールへ</p>
               <p class="best-line">BEST <span id="title-maze-limit" class="best-limit">3分</span> <span id="title-maze-best" class="best-value">0</span></p>
             </div>
+            <div class="mode-card">
+              <button id="fork-button" class="neon-button neon-button--fork" type="button">FORKLIFT</button>
+              <p class="mode-desc">コイル運搬。速すぎても遅すぎてもだめ</p>
+              <p class="best-line">BEST <span id="title-fork-limit" class="best-limit">3分</span> <span id="title-fork-best" class="best-value">0</span></p>
+            </div>
           </div>
-          <div class="limit-picker" role="group" aria-label="制限時間（PACKING LINE と SHOCK MAZE）">
-            <span class="limit-label">制限時間（PACKING LINE・SHOCK MAZE）</span>
+          <div class="limit-picker" role="group" aria-label="制限時間（GAME START 以外）">
+            <span class="limit-label">制限時間（GAME START 以外）</span>
             <button type="button" class="limit-btn" data-minutes="1" aria-pressed="false">1分</button>
             <button type="button" class="limit-btn" data-minutes="2" aria-pressed="false">2分</button>
             <button type="button" class="limit-btn" data-minutes="3" aria-pressed="true">3分</button>
@@ -108,6 +127,9 @@
               飛んでくるコイルには自分から当たって壊し、ラインのコイルを守ります。制限時間まで出荷を続けます</li>
             <li><b>SHOCK MAZE</b>：START の円にカーソルを合わせると通電。通路の縁（壁）や飛んでくるコイルに触れると
               ビリッとなり、最後に通ったチェックポイントからやり直し。3回で終了、3コース抜ければ ALL CLEAR</li>
+            <li><b>FORKLIFT</b>：フォークリフトはカーソルへ向かって走り、フォークの先からカーソルが遠いほど速くなります。
+              置き場のコイルにゆっくり正面から差して持ち上げ、光っている出荷口へ。運ぶ間はカーソルを緑の輪の中に置いて
+              適正速度を保ちます（速すぎると荷崩れ、遅すぎると納期遅れ）。ミス3回で終了</li>
           </ul>
           <button id="quit-app-button" class="quit-app-button" type="button" hidden>アプリを終了</button>
         </div>
@@ -158,6 +180,10 @@
               <dt>SHIPPED</dt>
               <dd id="result-shipped">0</dd>
             </div>
+            <div class="result-row only-fork">
+              <dt>DELIVERED</dt>
+              <dd id="result-delivered">0</dd>
+            </div>
             <div class="result-row only-maze">
               <dt>COURSE</dt>
               <dd id="result-course">0/3</dd>
@@ -190,9 +216,11 @@
     <script src="../static/js/spawner.js"></script>
     <script src="../static/js/line-mode.js"></script>
     <script src="../static/js/maze-mode.js"></script>
+    <script src="../static/js/forklift-mode.js"></script>
     <script src="../static/js/coil-renderer.js"></script>
     <script src="../static/js/line-renderer.js"></script>
     <script src="../static/js/maze-renderer.js"></script>
+    <script src="../static/js/forklift-renderer.js"></script>
     <script src="../static/js/renderer.js"></script>
     <script src="../static/js/ui.js"></script>
     <script src="../static/js/game.js"></script>

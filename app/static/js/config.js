@@ -178,6 +178,79 @@
       }
     },
 
+    // フォークリフト運搬（FORKLIFT モード）
+    //   フォークリフトはカーソルへ向かって走る。カーソルが遠いほど速い（マウスで誘導する）。
+    //   置き場のコイルを差して持ち上げ、光っている出荷口へ運ぶ。運んでいる間は
+    //   速すぎると荷崩れ、遅すぎると納期遅れ。どちらもメーターが満タンでミス。
+    //   距離・速さは基準の画面（短辺 720px）での値で、画面の大きさに合わせて伸縮する
+    forklift: {
+      storageKey: 'dodge-chaos.fork-best.v1',
+      lives: 3,
+      marginTop: 92,
+      marginSide: 20,
+      marginBottom: 20,
+      scaleMin: 0.7,
+      scaleMax: 1.3,
+      // 車体
+      bodyLength: 64,
+      bodyWidth: 40,
+      forkLength: 26,
+      hitRadius: 24, // 壁・柱との当たり判定（車体の中心から）
+      // 走り方
+      maxSpeed: 330, // 車体の最高速度（px/秒）
+      // 目標の速さ = (フォークの先からカーソルまでの距離 - deadZone) × followGain
+      // （フォークの先がカーソルを追いかける。コイルや出荷口にカーソルを置けば、近づくほど遅くなる）
+      followGain: 2.4,
+      deadZone: 8, // フォークの先とカーソルがこれより近いと止まる
+      accel: 260, // 加速（px/秒²）
+      brake: 520, // 減速（px/秒²）
+      turnSlow: 3.2, // 遅いときの旋回の速さ（rad/秒）
+      turnFast: 1.5, // 最高速度のときの旋回の速さ
+      // 荷役
+      pickupSpeed: 70, // これより遅くないと差せない（速いとコイルにぶつかる）
+      pickupAngle: 0.6, // 差すときの向きのずれの許容（rad）
+      pickupReach: 16, // フォークの先とコイルの中心の距離の許容
+      dockSpeed: 70, // これより遅くないと出荷口に置けない
+      handleTime: 0.7, // 持ち上げ・下ろしにかかる秒数
+      bumpSpeed: 60, // これより速くぶつかると「ガツン」（運搬中は荷崩れメーターが増える）
+      bumpWobble: 0.35,
+      // 運んでいる間の適正速度（軽いコイル〜重いコイル。重いほど遅く、幅も狭い）
+      weightMin: 8,
+      weightMax: 25,
+      bandLight: { min: 130, max: 240 },
+      bandHeavy: { min: 100, max: 175 },
+      bandNarrowPerDelivery: 0.04, // 出荷するたびに幅を狭める割合
+      bandNarrowMin: 0.6, // 幅はここまでしか狭めない
+      // メーター（0〜1。満タンでミス）
+      wobbleRate: 1.6, // 速すぎるとき: 超過の割合 × この値 / 秒
+      wobbleDecay: 0.25,
+      slowRate: 1 / 3, // 遅すぎるとき: 3秒で満タン
+      slowDecay: 0.4,
+      slowGrace: 1.4, // 持ち上げた直後は、加速する間の猶予（秒）
+      zoneRadius: 130, // 置き場の前・出荷口の前は、ゆっくりでよい範囲
+      score: { delivery: 100, green: 100 },
+      // 床の配置（床の範囲に対する位置 0〜1）
+      yard: { x: 0, y: 0, w: 0.16, h: 1 },
+      coilSlots: [[0.07, 0.2], [0.07, 0.5], [0.07, 0.8]],
+      docks: [[0.93, 0.16], [0.93, 0.5], [0.93, 0.84]],
+      dockSize: [0.1, 0.17],
+      racks: [
+        { x: 0.3, y: 0, w: 0.05, h: 0.32 },
+        { x: 0.3, y: 0.62, w: 0.05, h: 0.38 },
+        { x: 0.64, y: 0.32, w: 0.05, h: 0.36 }
+      ],
+      pillars: [[0.48, 0.18], [0.48, 0.82]],
+      pillarRadius: 18,
+      colors: {
+        body: [255, 154, 46],
+        green: [70, 230, 120],
+        fast: [255, 70, 90],
+        slow: [90, 170, 255],
+        dock: [255, 214, 60],
+        rack: [120, 140, 190]
+      }
+    },
+
     // 難易度の推移（この間は線形補間するため急激な変化は起きない）
     //   interval: 出現間隔(秒) / speed: 速度倍率 / maxCoils: 同時出現数の上限 / scoreRate: 毎秒の加点
     difficulty: {

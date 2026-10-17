@@ -18,6 +18,7 @@
     this.coils = new DC.CoilRenderer(this.config);
     this.line = DC.LineRenderer ? new DC.LineRenderer(this.config.line, this.coils) : null;
     this.maze = DC.MazeRenderer && this.config.maze ? new DC.MazeRenderer(this.config.maze) : null;
+    this.fork = DC.ForkliftRenderer && this.config.forklift ? new DC.ForkliftRenderer(this.config.forklift, this.coils) : null;
     this.width = 1;
     this.height = 1;
     this.dpr = 1;
@@ -134,14 +135,21 @@
     } else {
       var lineMode = game.mode === 'line' && game.line && this.line;
       var mazeMode = game.mode === 'maze' && game.maze && this.maze;
+      var forkMode = game.mode === 'fork' && game.fork && this.fork;
       if (lineMode) this.line.draw(ctx, game.line, game.clock);
       if (mazeMode) {
         this.maze.reducedMotion = this.reducedMotion;
         this.maze.draw(ctx, game.maze, game.clock);
       }
+      if (forkMode) {
+        this.fork.reducedMotion = this.reducedMotion;
+        this.fork.draw(ctx, game.fork, game.clock);
+      }
       this.drawCoils(ctx, game.coils);
-      if (game.player.alive) this.drawPlayer(ctx, game.player, game.clock);
+      // フォークリフトのモードでは、光点ではなく車体を動かす
+      if (game.player.alive && !forkMode) this.drawPlayer(ctx, game.player, game.clock);
       this.drawParticles(ctx, game.particles);
+      if (forkMode) this.fork.drawPopups(ctx, game.fork);
       if (lineMode) this.line.drawPopups(ctx, game.line);
       if (mazeMode) this.maze.drawPopups(ctx, game.maze);
     }

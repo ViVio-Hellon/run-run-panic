@@ -436,26 +436,59 @@ body[data-state='playing'] * {
   outline: none;
 }
 
-/* ---------- モード（よける / 梱包ライン / イライラ棒） ---------- */
+/* ---------- モード（よける / 梱包ライン / イライラ棒 / フォークリフト） ---------- */
 
 body:not([data-mode='line']) .only-line,
 body:not([data-mode='dodge']) .only-dodge,
 body:not([data-mode='maze']) .only-maze,
+body:not([data-mode='fork']) .only-fork,
 body[data-mode='dodge'] .only-timed {
   display: none !important;
 }
 
-/* モードのカードが3つ並ぶよう、タイトル画面だけ横幅を広げる */
+/* モードのカードが並ぶよう、タイトル画面だけ横幅を広げる。
+   低い画面で中身が入りきらないときは、上が切れずにスクロールできるようにする */
+.screen--title {
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
 .screen--title .panel {
-  max-width: 980px;
+  max-width: 1080px;
+  margin: auto 0;
+}
+
+.screen--title .logo {
+  font-size: clamp(44px, min(11vw, 12vh), 112px);
+}
+
+.mode-card .neon-button {
+  width: 100%;
+  min-width: 0;
+  padding: 14px 10px;
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
 }
 
 .mode-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 14px 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
   width: 100%;
+}
+
+/* モードのカード: 広い画面は4列、普通は2列×2段、狭い画面は1列 */
+@media (min-width: 940px) {
+  .mode-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 459px) {
+  .mode-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .mode-card {
@@ -477,7 +510,6 @@ body[data-mode='dodge'] .only-timed {
 }
 
 .neon-button.neon-button--line {
-  font-size: 20px;
   color: #6dff9c;
   border-color: #46e678;
   box-shadow: 0 0 10px rgba(70, 230, 120, 0.45), inset 0 0 10px rgba(70, 230, 120, 0.2);
@@ -493,7 +525,6 @@ body[data-mode='dodge'] .only-timed {
 }
 
 .neon-button.neon-button--maze {
-  font-size: 20px;
   color: #ffe27a;
   border-color: #ffd63c;
   box-shadow: 0 0 10px rgba(255, 214, 60, 0.45), inset 0 0 10px rgba(255, 214, 60, 0.2);
@@ -506,6 +537,31 @@ body[data-mode='dodge'] .only-timed {
   background: #ffd63c;
   box-shadow: 0 0 18px rgba(255, 214, 60, 0.9), 0 0 42px rgba(255, 214, 60, 0.45);
   text-shadow: none;
+}
+
+.neon-button.neon-button--fork {
+  color: #ffb36b;
+  border-color: #ff9a2e;
+  box-shadow: 0 0 10px rgba(255, 154, 46, 0.45), inset 0 0 10px rgba(255, 154, 46, 0.2);
+  text-shadow: 0 0 8px rgba(255, 154, 46, 0.9);
+}
+
+.neon-button.neon-button--fork:hover:not(:disabled),
+.neon-button.neon-button--fork:focus-visible {
+  color: #1c0d00;
+  background: #ff9a2e;
+  box-shadow: 0 0 18px rgba(255, 154, 46, 0.9), 0 0 42px rgba(255, 154, 46, 0.45);
+  text-shadow: none;
+}
+
+.hud-lives--fork .hud-life {
+  border-color: #ff9a2e;
+  box-shadow: 0 0 8px rgba(255, 154, 46, 0.8);
+}
+
+.hud-lives--fork .hud-life--lost {
+  border-color: rgba(143, 163, 199, 0.3);
+  box-shadow: none;
 }
 
 .hud-lives--maze .hud-life {
@@ -600,7 +656,8 @@ body[data-mode='dodge'] .only-timed {
 
 /* ラインモードの結果画面：明るいラインの線が結果の文字に重ならないよう、背景を濃くする */
 body[data-mode='line'] .screen--gameover,
-body[data-mode='maze'] .screen--gameover {
+body[data-mode='maze'] .screen--gameover,
+body[data-mode='fork'] .screen--gameover {
   background: radial-gradient(ellipse at center, rgba(10, 4, 22, 0.9) 0%, rgba(2, 3, 10, 0.95) 100%);
 }
 
