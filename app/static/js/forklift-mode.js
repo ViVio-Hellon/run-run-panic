@@ -13,7 +13,14 @@
  *   3. 出荷口に、ゆっくり入れると下ろして出荷。適正速度で走れた割合がボーナスになる
  *
  * コイルが重いほど適正速度は遅く、幅も狭い。出荷するたびに幅が少しずつ狭まる。
- * ミス（荷崩れ・納期遅れ）3回、または制限時間（梱包ラインと共通の 1〜5分）で終わり。
+ * ミス（運搬事故・納期遅れ）3回、または制限時間（梱包ラインと共通の 1〜5分）で終わり。
+ *
+ * 事故は程度で4つに分ける（軽い順）。
+ *   課内処理   … 軽い接触。速いまま差そうとした・置こうとしたときも         −10点
+ *   微小災害   … 強い衝突                                                    −50点
+ *   重大ヒヤリ … 荷崩れメーターが8割を超えた（落ちる寸前）／空荷で激突      −100点
+ *                その荷は、出荷しても適正ボーナスなし
+ *   運搬事故   … コイルを落とした（荷崩れメーター満タン／運搬中に激突）     −200点・ミス
  *
  * 床の配置は床の範囲に対する割合で持ち、距離と速さは画面の大きさに合わせて伸縮する
  * （どの画面でも、かかる時間と操作の感覚がそろうように）。ここは描画をしない。
@@ -128,6 +135,8 @@
     this.score = 0;
     this.delivered = 0;
     this.misses = { drop: 0, late: 0 };
+    this.accidents = { internal: 0, minor: 0, nearMiss: 0, accident: 0 };
+    this.banner = null; // 画面上部に出す事故の知らせ
     this.bumps = 0;
     this.nextId = 1;
     this.popups = [];
@@ -204,6 +213,10 @@
     this.refill(h);
     this.updatePopups(h);
     if (this.flashMiss > 0) this.flashMiss = Math.max(0, this.flashMiss - h * 2);
+    if (this.banner) {
+      this.banner.life -= h;
+      if (this.banner.life <= 0) this.banner = null;
+    }
     g.score = this.score;
     if (g.state === 'playing' && this.time >= this.timeLimit) {
       this.time = this.timeLimit;
@@ -286,10 +299,10 @@
       if (n) contact(n.x, n.y);
     }
     if (!touched || into <= 0) return;
-    // 速くぶつかったら「ガツン」。ほぼ正面なら、じわじわ進む速さまで落とす
+    // 速くぶつかったら事故（程度で区分）。ほぼ正面なら、じわじわ進む速さまで落とす
     // （角なら押し戻しで回り込める。0 にすると、角に向いたまま動けなくなる）。
     // 斜めなら、押し戻しだけで壁に沿って滑る
-    if (t.v * into > this.config.bumpSpeed * L.s) this.bump(L);
+    if (t.v * into > this.config.bumpSpeed * L.s) this.bump(L, t.v * into);
     else if (into > HEAD_ON) t.v = Math.min(t.v, this.config.bumpSpeed * 0.5 * L.s);
   };
 
@@ -313,17 +326,47 @@
     return { x: dx / d, y: dy / d };
   }
 
-  // 止まる。速くぶつかったときは「ガツン」（運搬中は荷崩れメーターが増える）
-  ForkliftMode.prototype.bump = function (L) {
+  // ぶつかった速さ（px/秒）から事故の区分を決める。null は事故にならない軽さ
+  ForkliftMode.prototype.classifyImpact = function (impact, loaded, L) {
     var c = this.config;
+    var s = (L || this.layout()).s;
+    if (impact <= c.bumpSpeed * s) return null;
+    if (impact >= c.crashImpact * s) return loaded ? 'accident' : 'nearMiss';
+    if (impact >= c.minorImpact * s) return 'minor';
+    return 'internal';
+  };
+
+  // 止まる。impact（ぶつかった速さ）が大きければ、程度に応じた事故にする
+  ForkliftMode.prototype.bump = function (L, impact) {
     var t = this.truck;
-    var hard = t.v > c.bumpSpeed * L.s;
+    var hit = impact === undefined ? t.v : impact;
     t.v = 0;
-    if (!hard) return;
+    var kind = this.classifyImpact(hit, !!this.load, L);
+    if (!kind) return null;
     this.bumps += 1;
-    this.addPopup(t.x, t.y - 40 * L.s, 'ガツン', [255, 255, 255], 0.7);
-    this.game.shake = Math.max(this.game.shake, 0.15);
-    if (this.load) this.load.wobble = Math.min(1, this.load.wobble + c.bumpWobble);
+    this.game.shake = Math.max(this.game.shake, kind === 'internal' ? 0.1 : 0.2);
+    if (kind === 'accident') {
+      this.miss('drop', L, '運搬中に激突');
+      return kind;
+    }
+    var detail = { internal: '軽い接触', minor: '強い衝突', nearMiss: '空荷で激突' }[kind];
+    this.report(kind, detail, L);
+    if (this.load) {
+      this.load.wobble = Math.min(1, this.load.wobble + this.config.accidents[kind].wobble);
+    }
+    return kind;
+  };
+
+  // 事故を記録して、減点し、知らせる
+  ForkliftMode.prototype.report = function (kind, detail, L) {
+    var a = this.config.accidents[kind];
+    var lay = L || this.layout();
+    var t = this.truck;
+    this.accidents[kind] += 1;
+    this.score = Math.max(0, this.score - a.penalty);
+    this.banner = { kind: kind, label: a.label, detail: detail, penalty: a.penalty, rgb: a.rgb, life: 1.8, maxLife: 1.8 };
+    this.lastAccident = { kind: kind, detail: detail, time: this.time };
+    this.addPopup(t.x, t.y - 40 * lay.s, a.label + ' −' + a.penalty, a.rgb, 1.1);
   };
 
   // ---------------------------------------------------------------------
@@ -345,7 +388,7 @@
       if (t.v > c.pickupSpeed * L.s) {
         // 速すぎる。差せずにぶつかって、フォークが届かない所まで押し戻される
         this.addPopup(sp.x, sp.y - L.coilR - 18, 'ゆっくり!', [255, 255, 255], 0.8);
-        this.bump(L);
+        this.bump(L, t.v);
         var back = reach - d + 10 * L.s;
         t.x -= Math.cos(t.heading) * back;
         t.y -= Math.sin(t.heading) * back;
@@ -366,6 +409,7 @@
         wobble: 0,
         slow: 0,
         grace: c.slowGrace + c.handleTime,
+        nearMiss: false, // 重大ヒヤリがあったか
         lift: 0
       };
       this.coils.push({ id: -1, slot: co.slot, weight: 0, refill: 2.2, angle: 0 });
@@ -399,7 +443,7 @@
     if (t.v > c.dockSpeed * L.s) {
       if (!deep) return false;
       this.addPopup(dock.cx, dock.y - 14, 'ゆっくり!', [255, 255, 255], 0.8);
-      this.bump(L);
+      this.bump(L, t.v);
       t.x -= Math.cos(t.heading) * 8 * L.s;
       t.y -= Math.sin(t.heading) * 8 * L.s;
       return false;
@@ -419,15 +463,17 @@
     if (state !== 'unload' || !this.load) return;
     var load = this.load;
     var ratio = load.carry > 0 ? U.clamp(load.green / load.carry, 0, 1) : 1;
-    var bonus = Math.round(ratio * c.score.green);
+    // 重大ヒヤリがあった荷は、適正ボーナスなし
+    var bonus = load.nearMiss ? 0 : Math.round(ratio * c.score.green);
     var gain = c.score.delivery + bonus;
     this.score += gain;
     this.delivered += 1;
     var dock = L.docks[this.target];
     this.addPopup(dock.cx, dock.y - 16, '+' + gain + ' 出荷', [255, 255, 255], 1.4);
-    this.addPopup(dock.cx, dock.y - 38, '適正 ' + Math.round(ratio * 100) + '%', c.colors.green, 1.4);
+    if (load.nearMiss) this.addPopup(dock.cx, dock.y - 38, 'ヒヤリあり ボーナスなし', c.accidents.nearMiss.rgb, 1.4);
+    else this.addPopup(dock.cx, dock.y - 38, '適正 ' + Math.round(ratio * 100) + '%', c.colors.green, 1.4);
     this.game.spawnExplosion(dock.cx, dock.cy, 24, [c.colors.dock, [255, 255, 255], c.colors.green], 0.6);
-    this.lastDelivery = { ratio: ratio, gain: gain, weight: load.weight };
+    this.lastDelivery = { ratio: ratio, gain: gain, weight: load.weight, nearMiss: !!load.nearMiss };
     this.load = null;
     this.target = -1;
   };
@@ -482,12 +528,20 @@
       load.carry += h;
       if (v >= band.min && v <= band.max) load.green += h;
     }
-    if (load.wobble >= 1) this.miss('drop', L);
-    else if (load.slow >= 1) this.miss('late', L);
+    if (load.wobble >= 1) {
+      this.miss('drop', L, '荷崩れでコイル落下');
+      return;
+    }
+    // 落ちる寸前まで行った（1つの荷につき1回だけ数える）
+    if (!load.nearMiss && load.wobble >= c.nearMissWobble) {
+      load.nearMiss = true;
+      this.report('nearMiss', '荷崩れ寸前', L);
+    }
+    if (load.slow >= 1) this.miss('late', L);
   };
 
-  // ミス。drop: 荷崩れでコイルが落ちた / late: 納期遅れ
-  ForkliftMode.prototype.miss = function (kind, L) {
+  // ミス。drop: コイルが落ちた（運搬事故） / late: 納期遅れ
+  ForkliftMode.prototype.miss = function (kind, L, detail) {
     var g = this.game;
     var c = this.config;
     var nose = this.nosePoint(L);
@@ -496,11 +550,13 @@
     this.flashMiss = 1;
     this.lastMiss = { kind: kind, x: nose.x, y: nose.y, time: this.time };
     if (kind === 'drop') {
+      this.report('accident', detail || 'コイル落下', L);
       this.addPopup(nose.x, nose.y - 30, '荷崩れ!', c.colors.fast, 1.2);
       g.spawnExplosion(nose.x, nose.y, 40, [[90, 170, 255], [255, 255, 255], c.colors.fast], 1);
       g.shake = Math.max(g.shake, 0.3);
     } else {
       this.addPopup(nose.x, nose.y - 30, '納期遅れ', c.colors.slow, 1.2);
+      this.banner = { kind: 'late', label: '納期遅れ', detail: '遅すぎて間に合わない', penalty: 0, rgb: c.colors.slow, life: 1.8, maxLife: 1.8 };
       g.spawnExplosion(nose.x, nose.y, 18, [c.colors.slow, [255, 255, 255], [90, 170, 255]], 0.5);
     }
     g.flash = Math.max(g.flash, 0.4);

@@ -34,6 +34,7 @@
       hudForkLeft: $('hud-fork-left'),
       hudForkLives: $('hud-fork-lives'),
       resultDelivered: $('result-delivered'),
+      resultAccidents: $('result-accidents'),
       hudCourse: $('hud-course'),
       hudProgress: $('hud-progress'),
       hudMazeLeft: $('hud-maze-left'),
@@ -348,6 +349,14 @@
     if (el.resultShipped) el.resultShipped.textContent = String(result.shipped || 0);
     if (el.resultLimit) el.resultLimit.textContent = (result.timeLimit || 0) + '分';
     if (el.resultDelivered) el.resultDelivered.textContent = String(result.delivered || 0);
+    if (el.resultAccidents && result.accidents) {
+      var cells = el.resultAccidents.querySelectorAll('b[data-kind]');
+      for (var i = 0; i < cells.length; i++) {
+        var n = result.accidents[cells[i].getAttribute('data-kind')] || 0;
+        cells[i].textContent = String(n);
+        cells[i].parentNode.classList.toggle('acc--zero', n === 0);
+      }
+    }
     if (el.resultCourse) el.resultCourse.textContent = (result.cleared || 0) + '/' + (result.courses || 0);
     if (el.gameOverTitle) el.gameOverTitle.textContent = UI.resultTitle(result);
     if (el.pause) el.pause.hidden = true;

@@ -144,9 +144,7 @@ test('F2. マウスでコイルに誘導して差し、適正速度で運んで�
   assert.ok(await guide(page, () => !!window.DodgeChaos.game.fork.load), '持ち上げられない');
   await guide(page, () => window.DodgeChaos.game.fork.truck.v > 60);
   await page.screenshot({ path: path.join(SHOTS, 'f2-fork-carry.png') });
-  const delivered = await guide(page, () => window.DodgeChaos.game.fork.delivered >= 1);
-  if (!delivered) console.error('DEBUG', await page.evaluate(() => { const f = window.DodgeChaos.game.fork; const L = f.layout(); return JSON.stringify({ u: (f.truck.x - L.floor.x) / L.floor.w, v: (f.truck.y - L.floor.y) / L.floor.h, h: f.truck.heading, sp: f.truck.v, st: f.truck.state, load: !!f.load, target: f.target, misses: f.misses, bumps: f.bumps, lives: f.lives, ptr: window.DodgeChaos.game.pointer, route: window.__forkRoute }); }));
-  assert.ok(delivered, '出荷できない');
+  assert.ok(await guide(page, () => window.DodgeChaos.game.fork.delivered >= 1), '出荷できない');
   const s = await page.evaluate(() => {
     const f = window.DodgeChaos.game.fork;
     return { lives: f.lives, score: f.score, bumps: f.bumps, ratio: f.lastDelivery.ratio };
@@ -161,7 +159,7 @@ test('F2. マウスでコイルに誘導して差し、適正速度で運んで�
   await context.close();
 });
 
-test('F3. 運んでいる間にマウスで先へ引っぱりすぎると、荷崩れでコイルが落ちる', async () => {
+test('F3. 運んでいる間にマウスで先へ引っぱりすぎると、重大ヒヤリの後に運搬事故。結果に内訳が出る', async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const { page, problems } = await open(context);
   await startFork(page);
@@ -169,7 +167,22 @@ test('F3. 運んでいる間にマウスで先へ引っぱりすぎると、荷�
   assert.ok(await guide(page, () => window.DodgeChaos.game.fork.misses.drop >= 1, { speedOf: 'fast' }), '落ちない');
   await page.waitForTimeout(100);
   assert.equal(await page.locator('#hud-fork-lives .hud-life--lost').count(), 1);
+  // 落ちる前に「重大ヒヤリ」、落ちて「運搬事故」
+  const acc = await page.evaluate(() => ({ ...window.DodgeChaos.game.fork.accidents }));
+  assert.equal(acc.nearMiss, 1, '落ちる寸前の重大ヒヤリが数えられていない');
+  assert.equal(acc.accident, 1);
+  assert.equal(await page.evaluate(() => window.DodgeChaos.game.fork.banner && window.DodgeChaos.game.fork.banner.label), '運搬事故');
   await page.screenshot({ path: path.join(SHOTS, 'f3-fork-drop.png') });
+  // 結果画面に事故の内訳が出る
+  await page.keyboard.press('Escape');
+  await page.click('#finish-button');
+  await page.waitForFunction(() => window.DodgeChaos.game.state === 'gameover');
+  assert.ok(await page.isVisible('#result-accidents'));
+  assert.equal(await page.textContent('#result-accidents b[data-kind="accident"]'), '1');
+  assert.equal(await page.textContent('#result-accidents b[data-kind="nearMiss"]'), '1');
+  assert.equal(await page.textContent('#result-accidents b[data-kind="late"]'), '0');
+  await page.waitForTimeout(600); // 結果画面が出そろってから
+  await page.screenshot({ path: path.join(SHOTS, 'f3-fork-result.png') });
   assert.deepEqual(problems, []);
   await context.close();
 });

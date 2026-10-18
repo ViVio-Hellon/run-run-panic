@@ -212,8 +212,18 @@
       pickupReach: 16, // フォークの先とコイルの中心の距離の許容
       dockSpeed: 70, // これより遅くないと出荷口に置けない
       handleTime: 0.7, // 持ち上げ・下ろしにかかる秒数
-      bumpSpeed: 60, // これより速くぶつかると「ガツン」（運搬中は荷崩れメーターが増える）
-      bumpWobble: 0.35,
+      // ぶつかった速さ（壁へ向かう分）で事故の区分を決める（下の accidents）
+      bumpSpeed: 60, // これより速いと 課内処理
+      minorImpact: 140, // これより速いと 微小災害
+      crashImpact: 220, // これより速いと、運搬中は 運搬事故（コイル落下）、空荷は 重大ヒヤリ
+      nearMissWobble: 0.8, // 荷崩れメーターがここを超えたら 重大ヒヤリ（落ちる寸前）
+      // 事故の区分（軽い順）。penalty: 減点 / wobble: 運搬中に増える荷崩れメーター
+      accidents: {
+        internal: { label: '課内処理', penalty: 10, wobble: 0.1, rgb: [150, 190, 255] },
+        minor: { label: '微小災害', penalty: 50, wobble: 0.35, rgb: [255, 214, 60] },
+        nearMiss: { label: '重大ヒヤリ', penalty: 100, wobble: 0, rgb: [255, 154, 46] },
+        accident: { label: '運搬事故', penalty: 200, wobble: 0, rgb: [255, 70, 90] }
+      },
       // 運んでいる間の適正速度（軽いコイル〜重いコイル。重いほど遅く、幅も狭い）
       weightMin: 8,
       weightMax: 25,

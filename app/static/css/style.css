@@ -797,3 +797,58 @@ body[data-mode='fork'] .screen--gameover {
     border-width: 2px;
   }
 }
+
+/* ---------- フォークリフトの事故の内訳（結果画面） ---------- */
+
+.result-row--accidents {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.result-row--accidents dd {
+  margin: 0;
+}
+
+.accident-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.acc b {
+  font-size: 18px;
+}
+
+.acc--internal { color: #96beff; }
+.acc--minor { color: #ffd63c; }
+.acc--nearmiss { color: #ff9a2e; }
+.acc--accident { color: #ff465a; }
+.acc--late { color: #5aaaff; }
+
+.acc--zero {
+  opacity: 0.45;
+}
+
+@media (max-width: 520px) {
+  .accident-list {
+    grid-template-columns: repeat(3, auto);
+  }
+}
+
+body[data-mode='fork'] .result {
+  width: min(100%, 420px);
+}

@@ -8,6 +8,7 @@
  *     適正速度になる（フォークの先からカーソルが遠いほど速く走るため）
  *   ・車体の下に速さのメーター（青=遅い / 緑=適正 / 赤=速い）と、
  *     荷崩れ・納期の2本のメーターを出す
+ *   ・事故が起きたら、床の上部に区分（課内処理・微小災害・重大ヒヤリ・運搬事故）を帯で知らせる
  *
  * shadowBlur は使わない（GPU の無い PC でも軽く動くようにするため）。
  */
@@ -354,7 +355,46 @@
     ctx.fillRect(x + lw, y, (w - lw) * U.clamp(value, 0, 1), 7);
   };
 
+  // 事故の知らせ（床の上部の中央）
+  ForkliftRenderer.prototype.drawBanner = function (ctx, fork) {
+    var b = fork.banner;
+    if (!b) return;
+    var L = fork.layout();
+    var a = U.clamp(b.life / 0.3, 0, 1); // 終わり際に消える
+    var title = b.label;
+    var sub = b.detail + (b.penalty ? '　−' + b.penalty + '点' : '') + (b.kind === 'accident' || b.kind === 'late' ? '　ミス' : '');
+    ctx.font = '900 20px ' + FONT;
+    var tw = ctx.measureText(title).width;
+    ctx.font = '700 13px ' + FONT;
+    var sw = ctx.measureText(sub).width;
+    var w = tw + sw + 46;
+    var h = 38;
+    var x = L.floor.x + L.floor.w / 2 - w / 2;
+    var y = L.floor.y + 12;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(6,8,24,0.88)';
+    roundRect(ctx, x, y, w, h, 8);
+    ctx.fill();
+    ctx.strokeStyle = U.rgba(b.rgb, 0.95);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = U.rgba(b.rgb, 1);
+    ctx.fillRect(x + 10, y + 9, 4, h - 18);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 20px ' + FONT;
+    ctx.fillText(title, x + 22, y + h / 2 + 1);
+    ctx.font = '700 13px ' + FONT;
+    ctx.fillStyle = 'rgba(232,246,255,0.92)';
+    ctx.fillText(sub, x + 22 + tw + 12, y + h / 2 + 1);
+    ctx.globalAlpha = 1;
+  };
+
   ForkliftRenderer.prototype.drawPopups = function (ctx, fork) {
+    // 結果画面・一時停止の後ろには出さない（止まった表示が残って読みにくいため）
+    var state = fork.game.state;
+    if (state !== 'playing' && state !== 'dying') return;
+    this.drawBanner(ctx, fork);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '800 16px ' + FONT;

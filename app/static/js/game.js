@@ -513,6 +513,16 @@
       shipped: isLine ? this.line.shipped : 0,
       timeLimit: limited ? limited.timeLimitMinutes : 0,
       delivered: isFork ? this.fork.delivered : 0,
+      // フォークリフトの事故の内訳（課内処理・微小災害・重大ヒヤリ・運搬事故）と納期遅れ
+      accidents: isFork
+        ? {
+            internal: this.fork.accidents.internal,
+            minor: this.fork.accidents.minor,
+            nearMiss: this.fork.accidents.nearMiss,
+            accident: this.fork.accidents.accident,
+            late: this.fork.misses.late
+          }
+        : null,
       cleared: isMaze ? this.maze.cleared : 0,
       courses: isMaze ? this.maze.courseCount() : 0,
       best: store.best,

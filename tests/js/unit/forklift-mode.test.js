@@ -98,7 +98,7 @@ function park(fork, u, v, heading) {
 
 function giveLoad(fork, weight) {
   const L = fork.layout();
-  fork.load = { id: 99, slot: 1, weight, angle: 0, band: fork.band(weight, L), carry: 0, green: 0, wobble: 0, slow: 0, grace: 0, lift: 0 };
+  fork.load = { id: 99, slot: 1, weight, angle: 0, band: fork.band(weight, L), carry: 0, green: 0, wobble: 0, slow: 0, grace: 0, nearMiss: false, lift: 0 };
   fork.target = 1;
   return fork.load;
 }
@@ -276,6 +276,7 @@ test('出荷口の前では、ゆっくりでも納期メーターは増えな�
   assert.equal(load.slow, 0);
   // 置き場の外の通路では、猶予が切れると増える
   park(fork, 0.5, 0.47, 0);
+  game.setPointer(fork.truck.x, fork.truck.y); // 止まったまま
   load.grace = F.slowGrace;
   run(game, F.slowGrace * 0.8);
   assert.equal(load.slow, 0, '猶予の間に増えた');
@@ -284,7 +285,7 @@ test('出荷口の前では、ゆっくりでも納期メーターは増えな�
   assert.ok(d.cx > 0);
 });
 
-test('運んでいる間に棚にぶつかると、荷崩れメーターが増える', () => {
+test('運んでいる間に棚に強くぶつかると微小災害。荷崩れメーターが増える', () => {
   const { game } = startFork({ seed: 11 });
   const fork = game.fork;
   const L = fork.layout();
@@ -294,7 +295,8 @@ test('運んでいる間に棚にぶつかると、荷崩れメーターが増�
   const load = giveLoad(fork, 15);
   game.setPointer(rack.x + 300, rack.y + rack.h / 2);
   run(game, 0.2);
-  assert.ok(load.wobble >= F.bumpWobble - F.wobbleDecay * 0.2 - 1e-9, `増えない ${load.wobble}`);
+  assert.equal(fork.accidents.minor, 1);
+  assert.ok(load.wobble >= F.accidents.minor.wobble - F.wobbleDecay * 0.2 - 1e-9, `増えない ${load.wobble}`);
   assert.ok(fork.truck.x + L.hitR <= rack.x + 0.5, '棚にめり込んだ');
 });
 
@@ -334,6 +336,143 @@ test('速すぎる運転・遅すぎる運転では、ミスが重なって終�
   run(slow, 2);
   assert.equal(slow.lastResult.reason, 'over');
   assert.ok(slow.fork.misses.late >= 2);
+});
+
+// ---------------------------------------------------------------------
+// 事故の区分（課内処理・微小災害・重大ヒヤリ・運搬事故）
+// ---------------------------------------------------------------------
+
+// 真ん中の棚の左に、右向き・速さ speed で置いて、棚に当てる
+function hitRack(game, speed, loaded) {
+  const fork = game.fork;
+  const L = fork.layout();
+  const rack = L.racks[2];
+  // 棚にちょうど触れる位置から（最初の1刻みで、この速さのまま当たる）
+  Object.assign(fork.truck, { x: rack.x - L.hitR + 0.5, y: rack.y + rack.h / 2, heading: 0, v: speed * L.s, state: 'drive' });
+  const load = loaded ? giveLoad(fork, 15) : null;
+  game.setPointer(rack.x + 300, rack.y + rack.h / 2);
+  game.update(1 / 60);
+  return load;
+}
+
+test('ぶつかった速さで区分が決まる（運搬中の激突は運搬事故、空荷なら重大ヒヤリ）', () => {
+  const { game } = startFork({ seed: 30 });
+  const fork = game.fork;
+  const L = fork.layout();
+  const at = (v, loaded) => fork.classifyImpact(v * L.s, loaded, L);
+  assert.equal(at(F.bumpSpeed - 1, true), null);
+  assert.equal(at(F.bumpSpeed + 10, true), 'internal');
+  assert.equal(at(F.minorImpact + 10, true), 'minor');
+  assert.equal(at(F.crashImpact + 10, true), 'accident');
+  assert.equal(at(F.crashImpact + 10, false), 'nearMiss');
+  assert.equal(at(F.minorImpact + 10, false), 'minor');
+});
+
+test('課内処理: 軽い接触は −10点。運搬中なら荷崩れメーターが少し増える', () => {
+  const { game } = startFork({ seed: 31 });
+  const fork = game.fork;
+  fork.score = 300;
+  const load = hitRack(game, 100, true);
+  assert.deepEqual({ ...fork.accidents }, { internal: 1, minor: 0, nearMiss: 0, accident: 0 });
+  assert.equal(fork.score, 300 - F.accidents.internal.penalty);
+  assert.ok(load.wobble > 0.05 && load.wobble <= F.accidents.internal.wobble + 1e-9);
+  assert.equal(fork.lives, F.lives);
+  assert.equal(fork.banner.label, '課内処理');
+});
+
+test('微小災害: 強い衝突は −50点。空荷でも数える', () => {
+  const { game } = startFork({ seed: 32 });
+  const fork = game.fork;
+  fork.score = 300;
+  hitRack(game, 180, false);
+  assert.equal(fork.accidents.minor, 1);
+  assert.equal(fork.score, 300 - F.accidents.minor.penalty);
+  assert.equal(fork.lives, F.lives);
+});
+
+test('重大ヒヤリ: 荷崩れメーターが8割を超えたら（落ちる寸前）。その荷は適正ボーナスなし', () => {
+  const { game } = startFork({ seed: 33 });
+  const fork = game.fork;
+  fork.score = 500;
+  park(fork, 0.36, 0.26, 0);
+  const load = giveLoad(fork, 15);
+  const L = fork.layout();
+  // 速すぎる運転で、メーターが8割を超えるまで
+  for (let i = 0; i < 600 && load.wobble < F.nearMissWobble; i++) holdAhead(game, fork.distanceFor(load.band.max * 1.5, L), 1 / 60);
+  assert.equal(fork.accidents.nearMiss, 1);
+  assert.equal(load.nearMiss, true);
+  assert.equal(fork.score, 500 - F.accidents.nearMiss.penalty);
+  assert.equal(fork.banner.label, '重大ヒヤリ');
+  assert.ok(fork.load, 'まだ落ちていない');
+  // 減速して持ち直す。もう一度8割を超えても、同じ荷では数えない
+  holdAhead(game, fork.distanceFor((load.band.min + load.band.max) / 2, L), 0.5);
+  load.wobble = F.nearMissWobble + 0.05;
+  game.update(1 / 60);
+  assert.equal(fork.accidents.nearMiss, 1);
+  // 出荷しても適正ボーナスなし
+  fork.truck.state = 'unload';
+  fork.truck.timer = 0;
+  const before = fork.score;
+  game.update(1 / 60);
+  assert.equal(fork.delivered, 1);
+  assert.equal(fork.score - before, F.score.delivery);
+  assert.equal(fork.lastDelivery.nearMiss, true);
+});
+
+test('重大ヒヤリ: 空荷で激突しても数える（ミスにはならない）', () => {
+  const { game } = startFork({ seed: 34 });
+  const fork = game.fork;
+  hitRack(game, F.crashImpact + 40, false);
+  assert.equal(fork.accidents.nearMiss, 1);
+  assert.equal(fork.lives, F.lives);
+});
+
+test('運搬事故: 運搬中に激突するとコイルが落ちる。−200点でミス', () => {
+  const { game } = startFork({ seed: 35 });
+  const fork = game.fork;
+  fork.score = 500;
+  hitRack(game, F.crashImpact + 40, true);
+  assert.equal(fork.accidents.accident, 1);
+  assert.equal(fork.misses.drop, 1);
+  assert.equal(fork.lives, F.lives - 1);
+  assert.equal(fork.load, null);
+  assert.equal(fork.score, 500 - F.accidents.accident.penalty);
+  assert.equal(fork.banner.label, '運搬事故');
+});
+
+test('運搬事故: 荷崩れメーターが満タンになって落ちても運搬事故。減点は 0 点より下がらない', () => {
+  const { game } = startFork({ seed: 36 });
+  const fork = game.fork;
+  park(fork, 0.36, 0.26, 0);
+  giveLoad(fork, 15);
+  fork.load.wobble = 0.999;
+  fork.load.nearMiss = true;
+  holdAhead(game, fork.distanceFor(fork.load.band.max * 1.6, fork.layout()), 2);
+  assert.equal(fork.accidents.accident, 1);
+  assert.equal(fork.score, 0);
+});
+
+test('速いままコイルを差そうとすると課内処理（「ゆっくり!」）', () => {
+  const { game } = startFork({ seed: 37 });
+  const fork = game.fork;
+  const L = fork.layout();
+  const slot = L.slots[1];
+  Object.assign(fork.truck, { x: slot.x + L.nose + 8, y: slot.y, heading: Math.PI, v: 100 * L.s, state: 'drive' });
+  game.setPointer(slot.x - 200, slot.y);
+  game.update(1 / 60);
+  assert.equal(fork.accidents.internal, 1);
+  assert.equal(fork.load, null);
+});
+
+test('結果に事故の内訳と納期遅れの数が入る', () => {
+  const { game } = startFork({ seed: 38 });
+  const fork = game.fork;
+  hitRack(game, 100, false);
+  hitRack(game, 180, false);
+  giveLoad(fork, 12);
+  fork.miss('late', fork.layout());
+  game.finishRun();
+  assert.deepEqual({ ...game.lastResult.accidents }, { internal: 1, minor: 1, nearMiss: 0, accident: 0, late: 1 });
 });
 
 // ---------------------------------------------------------------------
