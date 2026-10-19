@@ -107,8 +107,56 @@
         { t: 60, enemyInterval: 1.0, enemySpeed: 0.95, maxEnemies: 9, productInterval: 5.4, pairChance: 0.4 },
         { t: 120, enemyInterval: 0.75, enemySpeed: 1.05, maxEnemies: 12, productInterval: 4.6, pairChance: 0.5 },
         { t: 180, enemyInterval: 0.6, enemySpeed: 1.12, maxEnemies: 14, productInterval: 4.0, pairChance: 0.55 },
-        { t: 240, enemyInterval: 0.5, enemySpeed: 1.18, maxEnemies: 16, productInterval: 3.6, pairChance: 0.6 }
+        { t: 240, enemyInterval: 0.5, enemySpeed: 1.18, maxEnemies: 16, productInterval: 3.6, pairChance: 0.6 },
+        { t: 300, enemyInterval: 0.42, enemySpeed: 1.3, maxEnemies: 20, productInterval: 3.4, pairChance: 0.65 }
       ]
+    },
+
+    // 時間とともに激しくなる攻撃（assault.js）。GAME START と PACKING LINE で別々に決める
+    //   volleyInterval: 一斉攻撃の間隔(秒) / fanCount: 扇形の数 / curtainChance: カーテンの確率
+    //   crossChance: はさみうちの確率 / homingChance: ふつうのコイルが追尾になる確率 / homingTurn: 追尾の曲がり(rad/秒)
+    assault: {
+      dodge: {
+        start: 22, // 最初の一斉攻撃（予告の始まり）までの秒数
+        warnTime: 1.2, // 予告（画面の端が赤く光る）の秒数
+        minInterval: 4,
+        fanRadius: 22,
+        fanSpeed: 1.0, // 基本の速さに対する倍率
+        fanSpread: 0.3, // 扇のとなりどうしの角度（rad）。逃げ道が残る広さ
+        curtainRadius: 20,
+        curtainSpacing: 26, // カーテンのコイルの間（px）。プレイヤーは通れない
+        curtainGap: 170, // カーテンのすき間の幅（px）。ここを抜ける
+        curtainSpeed: 0.72,
+        homingTime: 1.8, // 追尾するのは、出てからこの秒数だけ
+        keyframes: [
+          { t: 0, volleyInterval: 16, fanCount: 3, curtainChance: 0, crossChance: 0, homingChance: 0, homingTurn: 0.8 },
+          { t: 40, volleyInterval: 14, fanCount: 4, curtainChance: 0.25, crossChance: 0, homingChance: 0.06, homingTurn: 0.9 },
+          { t: 90, volleyInterval: 11, fanCount: 5, curtainChance: 0.3, crossChance: 0.15, homingChance: 0.14, homingTurn: 1.1 },
+          { t: 180, volleyInterval: 8, fanCount: 6, curtainChance: 0.35, crossChance: 0.3, homingChance: 0.24, homingTurn: 1.3 },
+          { t: 300, volleyInterval: 6, fanCount: 7, curtainChance: 0.4, crossChance: 0.4, homingChance: 0.32, homingTurn: 1.5 }
+        ]
+      },
+      line: {
+        start: 30,
+        warnTime: 1.3,
+        minInterval: 5,
+        fanRadius: 22,
+        fanSpeed: 0.95,
+        fanSpread: 0.1, // ラインのコイルを狙うので、扇は狭い
+        curtainRadius: 20,
+        curtainSpacing: 26,
+        curtainGap: 170,
+        curtainSpeed: 0.7,
+        homingTime: 2.2,
+        // カーテンはラインを丸ごと消してしまうので使わない
+        keyframes: [
+          { t: 0, volleyInterval: 18, fanCount: 3, curtainChance: 0, crossChance: 0, homingChance: 0, homingTurn: 0.7 },
+          { t: 60, volleyInterval: 14, fanCount: 3, curtainChance: 0, crossChance: 0.15, homingChance: 0.08, homingTurn: 0.8 },
+          { t: 120, volleyInterval: 11, fanCount: 4, curtainChance: 0, crossChance: 0.3, homingChance: 0.16, homingTurn: 0.95 },
+          { t: 240, volleyInterval: 8, fanCount: 5, curtainChance: 0, crossChance: 0.4, homingChance: 0.26, homingTurn: 1.1 },
+          { t: 300, volleyInterval: 7, fanCount: 5, curtainChance: 0, crossChance: 0.45, homingChance: 0.3, homingTurn: 1.2 }
+        ]
+      }
     },
 
     // 電流イライラ棒（SHOCK MAZE モード）
@@ -285,10 +333,12 @@
         { t: 60, interval: 0.58, speed: 1.25, maxCoils: 24, scoreRate: 20 },
         { t: 120, interval: 0.46, speed: 1.42, maxCoils: 30, scoreRate: 26 },
         { t: 180, interval: 0.4, speed: 1.52, maxCoils: 34, scoreRate: 30 },
-        { t: 240, interval: 0.36, speed: 1.6, maxCoils: 36, scoreRate: 32 }
+        { t: 240, interval: 0.36, speed: 1.6, maxCoils: 36, scoreRate: 32 },
+        { t: 300, interval: 0.32, speed: 1.72, maxCoils: 40, scoreRate: 36 },
+        { t: 360, interval: 0.29, speed: 1.82, maxCoils: 44, scoreRate: 40 }
       ],
-      // どれだけ時間が経ってもこれ以上は難しくしない
-      absoluteMaxCoils: 44
+      // どれだけ時間が経ってもこれ以上は難しくしない（一斉攻撃の分も含めた、画面に出ている数の上限）
+      absoluteMaxCoils: 56
     },
 
     // 画面サイズによる補正（基準は 1280×720）

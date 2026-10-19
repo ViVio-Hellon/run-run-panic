@@ -16,6 +16,7 @@ function placeCoil(game, x, y, r) {
 
 function disableSpawning(game) {
   game.spawner.createCoil = () => null;
+  if (game.assault) game.assault.enabled = false; // 一斉攻撃も止める
 }
 
 function dieNow(game) {
@@ -294,7 +295,7 @@ test('リトライを繰り返してもコイルの生成ペースは変わら�
   assert.ok(Math.max(...counts) - Math.min(...counts) <= 4, counts.join(','));
 });
 
-test('コイルは同時に出現せず、画面外へ離れたら削除され、数は上限を超えない', () => {
+test('ふつうのコイルは同時に出現せず、画面外へ離れたら削除され、数は上限を超えない', () => {
   const { game } = createGame(DC, { seed: 5 });
   game.findCollision = () => null;
   game.startGame();
@@ -303,14 +304,20 @@ test('コイルは同時に出現せず、画面外へ離れたら削除され�
   let maxSeen = 0;
   const dt = 1 / 60;
   for (let i = 0; i < 300 * 60; i++) {
+    const volleysBefore = game.assault.launched;
     game.update(dt);
-    if (game.stats.spawned > lastCount) {
+    // 一斉攻撃（まとめて出る）を除いた、ふつうの出現の間隔を見る
+    const normalSpawned = game.stats.spawned - game.assault.launched;
+    if (normalSpawned > lastCount) {
       spawnTimes.push(game.time);
-      lastCount = game.stats.spawned;
+      lastCount = normalSpawned;
     }
+    assert.ok(game.assault.launched >= volleysBefore);
     maxSeen = Math.max(maxSeen, game.coils.length);
     const limit = game.getMaxCoils(game.getScreenFactors());
-    assert.ok(game.coils.length <= limit, `t=${game.time} count=${game.coils.length}`);
+    const normal = game.coils.filter((c) => !c.volley).length;
+    assert.ok(normal <= limit, `t=${game.time} count=${normal}`);
+    assert.ok(game.coils.length <= CFG.difficulty.absoluteMaxCoils);
     for (const c of game.coils) assert.ok(!game.isOutside(c));
   }
   for (let i = 1; i < spawnTimes.length; i++) {

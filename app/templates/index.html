@@ -122,7 +122,8 @@
           <ul class="howto">
             <li>途中でやめるときは <b>Esc</b> キー（または右上の「一時停止」）→「終了して結果を見る」</li>
             <li>マウスを動かすとプレイヤーが追従します</li>
-            <li><b>GAME START</b>：コイルに触れるとゲームオーバー。長く生き残るほどスコアが伸びます</li>
+            <li><b>GAME START</b>：コイルに触れるとゲームオーバー。長く生き残るほどスコアが伸びます。
+              画面の端が赤く光ったら一斉攻撃の予告、赤い輪のコイルは追いかけてきます（カーテンは緑のすき間へ）</li>
             <li><b>PACKING LINE</b>：止まった工程をクリック（①緑 1周 → ②黄 計量 → ③黒 吊り上げ → ④赤 出荷）。
               飛んでくるコイルには自分から当たって壊し、ラインのコイルを守ります。制限時間まで出荷を続けます</li>
             <li><b>SHOCK MAZE</b>：START の円にカーソルを合わせると通電。通路の縁（壁）や飛んでくるコイルに触れると
@@ -130,7 +131,8 @@
             <li><b>FORKLIFT</b>：フォークリフトはカーソルへ向かって走り、フォークの先からカーソルが遠いほど速くなります。
               置き場のコイルにゆっくり正面から差して持ち上げ、光っている出荷口へ。運ぶ間はカーソルを緑の輪の中に置いて
               適正速度を保ちます（速すぎると荷崩れ、遅すぎると納期遅れ）。
-              事故は程度で 課内処理・微小災害・重大ヒヤリ・運搬事故 に分かれ、減点されます。運搬事故と納期遅れはミスで、3回で終了</li>
+              事故は程度で 課内処理・微小災害・重大ヒヤリ・運搬事故 に分かれ、減点されます。運搬事故と納期遅れはミスで、3回で終了。
+              右上の狭所エリアの奥の出荷口は、どのコイルでも受け付けて得点 2.5 倍</li>
           </ul>
           <button id="quit-app-button" class="quit-app-button" type="button" hidden>アプリを終了</button>
         </div>
@@ -227,6 +229,7 @@
     <script src="../static/js/storage.js"></script>
     <script src="../static/js/difficulty.js"></script>
     <script src="../static/js/spawner.js"></script>
+    <script src="../static/js/assault.js"></script>
     <script src="../static/js/line-mode.js"></script>
     <script src="../static/js/maze-mode.js"></script>
     <script src="../static/js/forklift-mode.js"></script>

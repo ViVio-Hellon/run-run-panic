@@ -12,6 +12,8 @@
  * その間、周りからコイルがラインのコイルを狙って飛んでくる（ときどき別々の方向から
  * 2個同時）。プレイヤーは自分から当たりに行って壊し、ラインのコイルを守る。
  * 制限時間（1〜5分）が来たら TIME UP、守れなかった回数が上限に達したら LINE STOP で終了。
+ * 時間がたつと、予告つきの一斉攻撃（扇形・はさみうち）や、狙ったコイルへ曲がってくる
+ * 追尾のコイルも来る（assault.js）。
  *
  * ラインのコイルの位置は画面の幅に対する割合（u）で持つので、画面の大きさが
  * 変わっても工程との位置関係は崩れない。ここは描画をしない（line-renderer.js が描く）。
@@ -35,9 +37,25 @@
   }
 
   function LineMode(game) {
+    var self = this;
     this.game = game;
     this.config = game.config.line;
     this.timeLimitMinutes = this.config.timeLimitDefault;
+    // 一斉攻撃・追尾（ラインのコイルを狙う）
+    this.assault =
+      DC.Assault && game.config.assault
+        ? new DC.Assault(game, game.config.assault.line, {
+            aim: function (i) {
+              return self.volleyTarget(i);
+            },
+            speed: function () {
+              return game.getScreenFactors().baseSpeed * self.difficulty.enemySpeed;
+            },
+            sizeScale: function () {
+              return game.getScreenFactors().sizeScale;
+            }
+          })
+        : null;
     this.reset();
   }
 
@@ -80,6 +98,7 @@
     this.difficulty = interpolate(this.config.keyframes, 0);
     this.timeLimit = this.timeLimitMinutes * 60;
     this.pairs = 0;
+    if (this.assault) this.assault.reset();
   };
 
   // ---------------------------------------------------------------------
@@ -149,6 +168,7 @@
     this.updateProducts(h, L);
     this.updateProductSpawn(h, L);
     this.updateEnemySpawn(h, L);
+    if (this.assault) this.assault.step(h, this.time);
     g.updateCoils(h);
     this.checkCollisions(L);
     this.updatePopups(h);
@@ -268,17 +288,45 @@
     this.productTimer = this.difficulty.productInterval;
   };
 
-  // 狙う相手：画面に入っているラインのコイルから1つ。いなければラインの中央
-  LineMode.prototype.pickTarget = function (L) {
+  // 狙える相手：画面に入っているラインのコイル
+  LineMode.prototype.targets = function (L) {
     var candidates = [];
     for (var i = 0; i < this.products.length; i++) {
       var p = this.products[i];
       var x = p.u * L.width;
       if (p.stage < STAGE.DONE && x > L.r && x < L.width - L.r) candidates.push(p);
     }
-    if (!candidates.length) return { x: L.width * 0.5, y: L.y };
+    return candidates;
+  };
+
+  // 狙う相手：画面に入っているラインのコイルから1つ。いなければラインの中央。
+  // ref は狙ったコイルの id（追尾で、動いた先を探すため）
+  LineMode.prototype.pickTarget = function (L) {
+    var candidates = this.targets(L);
+    if (!candidates.length) return { x: L.width * 0.5, y: L.y, ref: null };
     var target = candidates[Math.floor(this.game.rng() * candidates.length)];
-    return this.productPosition(target, L);
+    var pos = this.productPosition(target, L);
+    return { x: pos.x, y: pos.y, r: pos.r, ref: target.id };
+  };
+
+  // 一斉攻撃の i 番目が狙う相手（ラインのコイルを順に）
+  LineMode.prototype.volleyTarget = function (i) {
+    var L = this.layout();
+    var candidates = this.targets(L);
+    if (!candidates.length) return { x: L.width * (0.3 + 0.1 * (i % 5)), y: L.y, ref: null };
+    var target = candidates[i % candidates.length];
+    var pos = this.productPosition(target, L);
+    return { x: pos.x, y: pos.y, ref: target.id };
+  };
+
+  // 追尾するコイルが狙う点（狙ったコイルが出荷・やられて無くなっていたら null）
+  LineMode.prototype.homingPoint = function (coil) {
+    if (coil.ref === null || coil.ref === undefined) return null;
+    for (var i = 0; i < this.products.length; i++) {
+      var p = this.products[i];
+      if (p.id === coil.ref && p.stage < STAGE.DONE) return this.productPosition(p);
+    }
+    return null;
   };
 
   LineMode.prototype.updateEnemySpawn = function (h, L) {
@@ -312,10 +360,11 @@
     var g = this.game;
     var factors = g.getScreenFactors();
     for (var attempt = 0; attempt < 6; attempt++) {
+      var aim = this.pickTarget(L);
       var coil = g.spawner.createCoil({
         width: L.width,
         height: L.height,
-        player: this.pickTarget(L),
+        player: aim,
         coils: g.coils,
         speedMultiplier: this.difficulty.enemySpeed,
         sizeScale: factors.sizeScale,
@@ -326,6 +375,7 @@
       coil.id = g.nextCoilId++;
       g.coils.push(coil);
       g.stats.spawned++;
+      if (this.assault) this.assault.maybeHoming(coil, this.time, aim.ref);
       return coil;
     }
     return null;

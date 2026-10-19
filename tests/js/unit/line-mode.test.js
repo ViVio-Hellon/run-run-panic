@@ -235,7 +235,8 @@ test('時間とともに難しくなり、上限で止まる', () => {
   assert.ok(at(60).enemyInterval < at(0).enemyInterval);
   assert.ok(at(60).enemySpeed > at(0).enemySpeed);
   assert.ok(at(120).productInterval < at(0).productInterval);
-  assert.deepEqual(at(10000), at(240));
+  assert.ok(at(300).enemyInterval < at(240).enemyInterval, '4分を過ぎても激しくなる');
+  assert.deepEqual(at(10000), at(300));
   assert.equal(at(10000).intensity, 1);
 });
 

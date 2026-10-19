@@ -48,7 +48,7 @@ test('2個同時は時間とともに起きやすくなる', () => {
   assert.ok(at(0) > 0);
   assert.ok(at(60) > at(0));
   assert.ok(at(240) > at(60));
-  assert.ok(at(1000) <= 0.6 + 1e-9);
+  assert.ok(at(1000) <= 0.65 + 1e-9);
 });
 
 test('実際のプレイでも2個同時が起き、同時に飛んでくる数の上限は守られる', () => {
@@ -57,8 +57,11 @@ test('実際のプレイでも2個同時が起き、同時に飛んでくる数�
   let maxSeen = 0;
   for (let i = 0; i < 60 * 150; i++) {
     game.update(1 / 60);
-    maxSeen = Math.max(maxSeen, game.coils.length);
-    assert.ok(game.coils.length <= Math.round(game.line.difficulty.maxEnemies) + 1);
+    // ふつうに出るコイルの数は上限を守る（一斉攻撃の分は別。全体の上限は守る）
+    const normal = game.coils.filter((c) => !c.volley).length;
+    maxSeen = Math.max(maxSeen, normal);
+    assert.ok(normal <= Math.round(game.line.difficulty.maxEnemies) + 1);
+    assert.ok(game.coils.length <= DC.CONFIG.difficulty.absoluteMaxCoils);
   }
   assert.ok(game.line.pairs >= 5, `pairs=${game.line.pairs}`);
   assert.ok(maxSeen > 3);

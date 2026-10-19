@@ -55,7 +55,7 @@ test('出現数と速度には上限がある', () => {
   assert.equal(late.spawnInterval, last.interval);
   assert.equal(late.speedMultiplier, last.speed);
   assert.ok(late.maxCoils <= DC.CONFIG.difficulty.absoluteMaxCoils);
-  assert.ok(late.speedMultiplier <= 1.6);
+  assert.ok(late.speedMultiplier <= 1.9);
   assert.equal(late.intensity, 1);
 });
 

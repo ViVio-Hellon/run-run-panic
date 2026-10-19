@@ -50,6 +50,22 @@
     this.requestFrame = options.requestFrame || null;
     this.cancelFrame = options.cancelFrame || null;
     this.spawner = new DC.Spawner(this.rng, cfg);
+    var self = this;
+    // 時間とともに激しくなる攻撃（一斉攻撃・追尾）。GAME START ではプレイヤーを狙う
+    this.assault =
+      DC.Assault && cfg.assault
+        ? new DC.Assault(this, cfg.assault.dodge, {
+            aim: function () {
+              return { x: self.player.x, y: self.player.y, ref: 'player' };
+            },
+            speed: function () {
+              return self.getScreenFactors().baseSpeed * self.difficulty.speedMultiplier;
+            },
+            sizeScale: function () {
+              return self.getScreenFactors().sizeScale;
+            }
+          })
+        : null;
 
     this.width = options.width || 800;
     this.height = options.height || 600;
@@ -308,6 +324,7 @@
     this.lastResult = null;
     this.difficulty = DC.getDifficulty(0, this.config.difficulty);
     this.spawner.reset();
+    if (this.assault) this.assault.reset();
     if (this.line) this.line.reset();
     if (this.maze) this.maze.reset();
     if (this.fork) this.fork.reset();
@@ -365,6 +382,7 @@
 
     this.updatePlayer(h);
     this.updateSpawning(h);
+    if (this.assault) this.assault.step(h, this.time);
     this.updateCoils(h);
 
     var hit = this.findCollision();
@@ -436,6 +454,7 @@
     coil.id = this.nextCoilId++;
     this.coils.push(coil);
     this.stats.spawned++;
+    if (this.assault) this.assault.maybeHoming(coil, this.time, 'player');
     // 出現間隔にばらつきを持たせ、同時出現を避ける
     var interval = (this.difficulty.spawnInterval / Math.sqrt(factors.area)) * U.randRange(this.rng, 0.75, 1.25);
     this.spawnTimer = Math.max(c.minSpawnGap, interval);
@@ -453,6 +472,10 @@
     var write = 0;
     for (var i = 0; i < coils.length; i++) {
       var coil = coils[i];
+      if (coil.homing) {
+        var tp = this.homingPoint(coil);
+        if (tp) DC.Assault.steer(coil, tp.x, tp.y, h);
+      }
       coil.x += coil.vx * h;
       coil.y += coil.vy * h;
       coil.angle += coil.spin * h;
@@ -462,6 +485,20 @@
       coils[write++] = coil;
     }
     coils.length = write;
+  };
+
+  // 追尾するコイルが狙う点（無ければ null。まっすぐ進む）
+  Game.prototype.homingPoint = function (coil) {
+    if (this.mode === 'line' && this.line) return this.line.homingPoint(coil);
+    if (coil.ref === 'player') return this.player;
+    return null;
+  };
+
+  // 今予告している一斉攻撃（描画用）
+  Game.prototype.currentWarning = function () {
+    if (this.mode === 'line' && this.line && this.line.assault) return this.line.assault.warning;
+    if (this.mode === 'dodge' && this.assault) return this.assault.warning;
+    return null;
   };
 
   // コイルは正面の円と奥側の円を結んだカプセル形状として判定する

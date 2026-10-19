@@ -146,6 +146,7 @@
         this.fork.draw(ctx, game.fork, game.clock);
       }
       this.drawCoils(ctx, game.coils);
+      this.drawHoming(ctx, game.coils, game.clock);
       // フォークリフトのモードでは、光点ではなく車体を動かす
       if (game.player.alive && !forkMode) this.drawPlayer(ctx, game.player, game.clock);
       this.drawParticles(ctx, game.particles);
@@ -161,6 +162,7 @@
       ctx.globalCompositeOperation = 'source-over';
     }
 
+    if (game.state === 'playing' && game.currentWarning) this.drawWarning(ctx, game.currentWarning(), game.clock);
     if (game.state === 'playing' && game.pointer.known) this.drawReticle(ctx, game.pointer);
   };
 
@@ -225,6 +227,79 @@
     var i;
     for (i = 0; i < coils.length; i++) this.coils.drawTrail(ctx, coils[i]);
     for (i = 0; i < coils.length; i++) this.coils.drawBody(ctx, coils[i]);
+  };
+
+  // 追尾しているコイルの印（赤い輪と、狙っている向きの短い線）
+  Renderer.prototype.drawHoming = function (ctx, coils, clock) {
+    var pulse = this.reducedMotion ? 0.7 : 0.55 + 0.45 * Math.sin(clock * 12);
+    ctx.lineWidth = 2;
+    for (var i = 0; i < coils.length; i++) {
+      var c = coils[i];
+      if (!c.homing || c.age > c.homing.until) continue;
+      var rr = c.r * 1.35;
+      ctx.strokeStyle = 'rgba(255,40,60,' + (0.45 + 0.5 * pulse).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, rr, 0, TAU);
+      ctx.stroke();
+      // 照準のような4つの切れ込み
+      ctx.beginPath();
+      for (var k = 0; k < 4; k++) {
+        var a = (k * Math.PI) / 2 + clock * 2;
+        ctx.moveTo(c.x + Math.cos(a) * rr, c.y + Math.sin(a) * rr);
+        ctx.lineTo(c.x + Math.cos(a) * (rr + 7), c.y + Math.sin(a) * (rr + 7));
+      }
+      ctx.stroke();
+    }
+  };
+
+  // 一斉攻撃の予告。来る辺を赤く光らせ、カーテンのすき間は緑で示す
+  Renderer.prototype.drawWarning = function (ctx, w, clock) {
+    if (!w) return;
+    var W = this.width;
+    var H = this.height;
+    var blink = this.reducedMotion ? 0.8 : 0.5 + 0.5 * Math.sin(clock * 18);
+    var grow = 1 - w.left / w.total; // 予告が進むほど濃く
+    var band = 18;
+    // 辺の上の区間 [a, b]（0〜1）を帯で塗る
+    function segment(edge, a, b, rgb, alpha) {
+      var from = Math.max(0, Math.min(a, b));
+      var to = Math.min(1, Math.max(a, b));
+      ctx.fillStyle = U.rgba(rgb, alpha.toFixed(3));
+      if (edge === 0) ctx.fillRect(from * W, 0, (to - from) * W, band);
+      else if (edge === 2) ctx.fillRect(from * W, H - band, (to - from) * W, band);
+      else if (edge === 3) ctx.fillRect(0, from * H, band, (to - from) * H);
+      else ctx.fillRect(W - band, from * H, band, (to - from) * H);
+    }
+    function labelAt(edge, along, text) {
+      var x = edge === 0 || edge === 2 ? along * W : edge === 3 ? band + 70 : W - band - 70;
+      // 上の辺の文字は HUD（得点など）の下に出す
+      var y = edge === 1 || edge === 3 ? along * H : edge === 0 ? 112 : H - band - 26;
+      x = U.clamp(x, 100, W - 100);
+      y = U.clamp(y, 112, H - 30);
+      ctx.font = "900 18px 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Meiryo', system-ui, sans-serif";
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillText(text, x + 1, y + 1);
+      ctx.fillStyle = 'rgba(255,80,90,' + (0.6 + 0.4 * blink).toFixed(3) + ')';
+      ctx.fillText(text, x, y);
+    }
+    var red = [255, 40, 60];
+    var alpha = (0.35 + 0.55 * grow) * (0.55 + 0.45 * blink);
+    var names = { fan: '⚠ 一斉攻撃', cross: '⚠ はさみうち', curtain: '⚠ カーテン　すき間へ' };
+    for (var i = 0; i < w.parts.length; i++) {
+      var part = w.parts[i];
+      if (part.kind === 'curtain') {
+        segment(part.edge, 0, part.gapFrom, red, alpha);
+        segment(part.edge, part.gapTo, 1, red, alpha);
+        segment(part.edge, part.gapFrom, part.gapTo, [70, 230, 120], 0.55 + 0.35 * blink);
+        labelAt(part.edge, (part.gapFrom + part.gapTo) / 2, names.curtain);
+      } else {
+        var pad = 0.04;
+        segment(part.edge, part.from - pad, part.to + pad, red, alpha);
+        if (i === 0) labelAt(part.edge, part.along, names[w.type] || names.fan);
+      }
+    }
   };
 
   Renderer.prototype.drawDecor = function (ctx, clock) {

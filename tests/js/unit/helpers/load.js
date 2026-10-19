@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 const JS_DIR = 'app/static/js';
-const LOGIC_FILES = ['config.js', 'utils.js', 'storage.js', 'difficulty.js', 'spawner.js', 'line-mode.js', 'maze-mode.js', 'forklift-mode.js', 'game.js'].map(
+const LOGIC_FILES = ['config.js', 'utils.js', 'storage.js', 'difficulty.js', 'spawner.js', 'assault.js', 'line-mode.js', 'maze-mode.js', 'forklift-mode.js', 'game.js'].map(
   (f) => `${JS_DIR}/${f}`
 );
 
