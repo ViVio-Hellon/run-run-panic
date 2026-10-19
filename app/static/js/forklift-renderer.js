@@ -124,9 +124,15 @@
       ctx.setLineDash([]);
     }
 
+    this.drawHazard(ctx, fork, L, clock);
+
     // 出荷口
     for (var d = 0; d < L.docks.length; d++) {
       var dk = L.docks[d];
+      if (d === L.special) {
+        this.drawSpecialDock(ctx, fork, dk, clock);
+        continue;
+      }
       var on = fork.target === d;
       var pulse = on && !this.reducedMotion ? 0.5 + 0.5 * Math.sin(clock * 5) : 1;
       ctx.fillStyle = on ? U.rgba(c.dock, 0.12 + 0.1 * pulse) : 'rgba(120,140,190,0.06)';
@@ -136,6 +142,76 @@
       ctx.strokeRect(dk.x + 1, dk.y + 1, dk.w - 2, dk.h - 2);
       label(ctx, on ? '出荷' : '出荷口', dk.cx, dk.cy, on ? c.dock : [150, 165, 200], on ? 14 : 11, on ? 1 : 0.7);
     }
+  };
+
+  // 狭所エリア（床の色・注意の縞の縁・荷の山・柵）
+  ForkliftRenderer.prototype.drawHazard = function (ctx, fork, L) {
+    var z = L.hazard;
+    if (!z) return;
+    var c = this.config.colors;
+    ctx.fillStyle = U.rgba(c.special, 0.06);
+    ctx.fillRect(z.x, z.y, z.w, z.h);
+    ctx.setLineDash([10, 8]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = U.rgba(c.special, 0.45);
+    ctx.strokeRect(z.x + 1, z.y + 1, z.w - 2, z.h - 2);
+    ctx.setLineDash([]);
+    // 名前は柵の下（エリアの中は荷の山とフォークリフトで隠れやすいため）
+    var fy = L.fences.length ? L.fences[0].y + L.fences[0].h : z.y + z.h;
+    label(ctx, '↑ 狭所エリア　高得点×' + this.config.specialMultiplier + '（中は減速OK）', z.x + 120, fy + 13, c.special, 11, 0.9);
+
+    // 荷の山（パレットに積んだ箱）
+    for (var i = 0; i < L.stacks.length; i++) {
+      var k = L.stacks[i];
+      ctx.fillStyle = '#2a1d10';
+      ctx.fillRect(k.x, k.y, k.w, k.h);
+      ctx.strokeStyle = 'rgba(255,170,90,0.75)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(k.x + 1, k.y + 1, k.w - 2, k.h - 2);
+      ctx.strokeStyle = 'rgba(255,170,90,0.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var sy = k.y + 12; sy < k.y + k.h - 3; sy += 12) {
+        ctx.moveTo(k.x + 3, sy + 0.5);
+        ctx.lineTo(k.x + k.w - 3, sy + 0.5);
+      }
+      ctx.moveTo(k.x + k.w / 2 + 0.5, k.y + 3);
+      ctx.lineTo(k.x + k.w / 2 + 0.5, k.y + k.h - 3);
+      ctx.stroke();
+    }
+    // 柵（黄と黒の縞）
+    for (var f = 0; f < L.fences.length; f++) {
+      var fe = L.fences[f];
+      ctx.fillStyle = '#1b1b1b';
+      ctx.fillRect(fe.x, fe.y, fe.w, fe.h);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(fe.x, fe.y, fe.w, fe.h);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(255,214,60,0.9)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      for (var sx = fe.x - fe.h; sx < fe.x + fe.w + fe.h; sx += 12) {
+        ctx.moveTo(sx, fe.y + fe.h);
+        ctx.lineTo(sx + fe.h, fe.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  // 高得点の出荷口（いつでも受け付ける）
+  ForkliftRenderer.prototype.drawSpecialDock = function (ctx, fork, dk, clock) {
+    var c = this.config.colors;
+    var carrying = !!fork.load;
+    var pulse = carrying && !this.reducedMotion ? 0.5 + 0.5 * Math.sin(clock * 4) : 0.6;
+    ctx.fillStyle = U.rgba(c.special, 0.08 + 0.1 * pulse);
+    ctx.fillRect(dk.x, dk.y, dk.w, dk.h);
+    ctx.strokeStyle = U.rgba(c.special, carrying ? 0.6 + 0.4 * pulse : 0.55);
+    ctx.lineWidth = carrying ? 3 : 2;
+    ctx.strokeRect(dk.x + 1, dk.y + 1, dk.w - 2, dk.h - 2);
+    label(ctx, '高得点', dk.cx, dk.cy - 9, c.special, 14);
+    label(ctx, '×' + this.config.specialMultiplier, dk.cx, dk.cy + 10, [255, 255, 255], 13);
   };
 
   // ゆっくりでよい範囲

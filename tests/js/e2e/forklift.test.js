@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { forkRoute } = require('../unit/helpers/forklift-route');
 
 let chromium;
 try {
@@ -36,6 +37,8 @@ async function open(context) {
   });
   await page.goto(GAME_URL);
   await page.waitForFunction(() => window.DodgeChaos && window.DodgeChaos.game);
+  // 自動運転の経由地の関数（テスト用。ゲームの動作には関係しない）
+  await page.addScriptTag({ content: 'window.forkRoute = ' + forkRoute.toString() + ';' });
   return { page, problems };
 }
 
@@ -46,62 +49,48 @@ async function startFork(page) {
 }
 
 /*
- * 次にマウスを置く場所をページの中で求める（単体テストの自動運転と同じ考え方）。
- * 棚と柱をよける経由地をたどり、最後はコイル・出荷口の上にカーソルを置く。
- * speedOf: 運んでいる間の速さ（'mid' 適正の真ん中 / 'fast' 速すぎ）
+ * 次にマウスを置く場所をページの中で求める（単体テストの自動運転と同じ経由地。
+ * 経由地の関数 helpers/forklift-route.js をページに入れて使う）。
+ * 最後はコイル・出荷口の上にカーソルを置く。
+ * speedOf: 運んでいる間の速さ（'mid' 適正の真ん中 / 'fast' 速すぎ）/ special: 狭所エリアを抜けて高得点の出荷口へ
  */
-function nextPointer(page, speedOf) {
-  return page.evaluate((mode) => {
-    const g = window.DodgeChaos.game;
-    const fork = g.fork;
-    const F = window.DodgeChaos.CONFIG.forklift;
-    const L = fork.layout();
-    const t = fork.truck;
-    const P = (u, v) => ({ x: L.floor.x + u * L.floor.w, y: L.floor.y + v * L.floor.h });
-    const u = (t.x - L.floor.x) / L.floor.w;
-    const v = (t.y - L.floor.y) / L.floor.h;
-    const pts = [];
-    if (!fork.load) {
-      const ready = fork.coils.filter((c) => c.refill <= 0);
-      if (!ready.length) return P(0.24, 0.5);
-      ready.sort((a, b) => Math.abs(F.coilSlots[a.slot][1] - v) - Math.abs(F.coilSlots[b.slot][1] - v));
-      if (u > 0.6) pts.push(P(0.665, v < 0.5 ? 0.17 : 0.83), P(0.56, v < 0.5 ? 0.17 : 0.83));
-      if (u > 0.36) pts.push(P(0.5, 0.47), P(0.325, 0.47));
-      pts.push(P(0.22, F.coilSlots[ready[0].slot][1]));
-      pts.push({ ...L.slots[ready[0].slot], final: true });
-    } else {
-      const dy = F.docks[fork.target][1];
-      if (u < 0.36) pts.push(P(0.24, 0.47), P(0.325, 0.47));
-      if (u < 0.6) pts.push(P(0.5, 0.47), P(0.56, dy > 0.6 ? 0.83 : 0.17), P(0.75, dy > 0.6 ? 0.83 : 0.17));
-      pts.push(P(0.8, dy));
-      const d = L.docks[fork.target];
-      pts.push({ x: d.cx, y: d.cy, final: true });
-    }
-    // 通り過ぎた経由地は飛ばす
-    window.__forkRoute = window.__forkRoute || { key: '', idx: 0 };
-    const key = (fork.load ? 'L' + fork.target : 'E') + fork.delivered + ':' + fork.lives;
-    const r = window.__forkRoute;
-    if (r.key !== key) {
-      r.key = key;
-      r.idx = 0;
-    }
-    let wp = pts[Math.min(r.idx, pts.length - 1)];
-    while (!wp.final && Math.hypot(wp.x - t.x, wp.y - t.y) < 40 * L.s && r.idx < pts.length - 1) wp = pts[++r.idx];
-    if (wp.final) return { x: wp.x, y: wp.y };
-    const band = fork.load && fork.load.band;
-    const speed = band ? (mode === 'fast' ? band.max * 1.5 : (band.min + band.max) / 2) : 230 * L.s;
-    const dist = L.nose + fork.distanceFor(speed, L);
-    const a = Math.atan2(wp.y - t.y, wp.x - t.x);
-    return { x: t.x + Math.cos(a) * dist, y: t.y + Math.sin(a) * dist };
-  }, speedOf || 'mid');
+function nextPointer(page, speedOf, special) {
+  return page.evaluate(
+    ([mode, toSpecial]) => {
+      const g = window.DodgeChaos.game;
+      const fork = g.fork;
+      const F = window.DodgeChaos.CONFIG.forklift;
+      const L = fork.layout();
+      const t = fork.truck;
+      window.__forkRoute = window.__forkRoute || { key: '', idx: 0, pts: [] };
+      const r = window.__forkRoute;
+      const key = (fork.load ? 'L' + fork.target : 'E') + fork.delivered + ':' + fork.lives;
+      if (r.key !== key) {
+        r.key = key;
+        r.idx = 0;
+        r.pts = window.forkRoute(fork, L, F, toSpecial);
+      }
+      // 通り過ぎた経由地は飛ばす
+      let wp = r.pts[Math.min(r.idx, r.pts.length - 1)];
+      while (!wp.final && Math.hypot(wp.x - t.x, wp.y - t.y) < 40 * L.s && r.idx < r.pts.length - 1) wp = r.pts[++r.idx];
+      if (wp.final) return { x: wp.x, y: wp.y };
+      const band = fork.load && fork.load.band;
+      let speed = band ? (mode === 'fast' ? band.max * 1.5 : (band.min + band.max) / 2) : 230 * L.s;
+      if (fork.inHazard(L)) speed = (fork.load ? 70 : 110) * L.s;
+      const dist = L.nose + fork.distanceFor(speed, L);
+      const a = Math.atan2(wp.y - t.y, wp.x - t.x);
+      return { x: t.x + Math.cos(a) * dist, y: t.y + Math.sin(a) * dist };
+    },
+    [speedOf || 'mid', !!special]
+  );
 }
 
 // 条件がそろうまで、実際のマウスで誘導する
-async function guide(page, until, { speedOf, timeout = 40000 } = {}) {
+async function guide(page, until, { speedOf, special, timeout = 40000 } = {}) {
   const started = Date.now();
   while (Date.now() - started < timeout) {
     if (await page.evaluate(until)) return true;
-    const p = await nextPointer(page, speedOf);
+    const p = await nextPointer(page, speedOf, special);
     await page.mouse.move(p.x, p.y);
     await page.waitForTimeout(16);
   }
@@ -204,6 +193,28 @@ test('F4. 途中で終了すると結果に出荷数が出て、自己ベスト�
   await page.waitForTimeout(500);
   await page.click('#title-button');
   assert.equal(await page.textContent('#title-fork-best'), String(score));
+  assert.deepEqual(problems, []);
+  await context.close();
+});
+
+test('F5. 狭所エリアをマウスですり抜けて、高得点の出荷口に出荷できる', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const { page, problems } = await open(context);
+  await startFork(page);
+  assert.ok(await guide(page, () => !!window.DodgeChaos.game.fork.load));
+  assert.ok(
+    await guide(page, () => window.DodgeChaos.game.fork.specialDelivered >= 1, { special: true, timeout: 60000 }),
+    '高得点の出荷口に出せない'
+  );
+  const s = await page.evaluate(() => {
+    const f = window.DodgeChaos.game.fork;
+    return { lives: f.lives, score: f.score, acc: { ...f.accidents }, special: f.lastDelivery.special };
+  });
+  assert.equal(s.lives, 3, 'ミスした');
+  assert.equal(s.special, true);
+  assert.ok(s.score >= 250, `得点 ${s.score}`);
+  assert.equal(s.acc.accident, 0);
+  await page.screenshot({ path: path.join(SHOTS, 'f5-fork-special.png') });
   assert.deepEqual(problems, []);
   await context.close();
 });

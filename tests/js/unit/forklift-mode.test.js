@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadDodgeChaos, createGame, createMemoryStorage, run } = require('./helpers/load');
+const { forkRoute } = require('./helpers/forklift-route');
 
 const DC = loadDodgeChaos();
 const F = DC.CONFIG.forklift;
@@ -19,34 +20,14 @@ function P(L, u, v) {
   return { x: L.floor.x + u * L.floor.w, y: L.floor.y + v * L.floor.h };
 }
 
-// 自動運転: 棚と柱をよける経由地を順にたどる。運ぶ間は適正速度の真ん中を狙う。
-// 最後の目的地（コイル・出荷口）には、カーソルをその上に置く（人がするのと同じ）
-function route(fork, L) {
-  const t = fork.truck;
-  const u = (t.x - L.floor.x) / L.floor.w;
-  const v = (t.y - L.floor.y) / L.floor.h;
-  const pts = [];
-  if (!fork.load) {
-    const ready = fork.coils.filter((c) => c.refill <= 0);
-    if (!ready.length) return [P(L, 0.24, 0.5)];
-    ready.sort((a, b) => Math.abs(F.coilSlots[a.slot][1] - v) - Math.abs(F.coilSlots[b.slot][1] - v));
-    if (u > 0.6) pts.push(P(L, 0.665, v < 0.5 ? 0.17 : 0.83), P(L, 0.56, v < 0.5 ? 0.17 : 0.83));
-    if (u > 0.36) pts.push(P(L, 0.5, 0.47), P(L, 0.325, 0.47));
-    pts.push(P(L, 0.22, F.coilSlots[ready[0].slot][1]));
-    pts.push({ ...L.slots[ready[0].slot], final: true });
-    return pts;
-  }
-  const dy = F.docks[fork.target][1];
-  if (u < 0.36) pts.push(P(L, 0.24, 0.47), P(L, 0.325, 0.47));
-  if (u < 0.6) pts.push(P(L, 0.5, 0.47), P(L, 0.56, dy > 0.6 ? 0.83 : 0.17), P(L, 0.75, dy > 0.6 ? 0.83 : 0.17));
-  pts.push(P(L, 0.8, dy));
-  const d = L.docks[fork.target];
-  pts.push({ x: d.cx, y: d.cy, final: true });
-  return pts;
+// 自動運転の経由地（棚・柱・狭所エリアをよける）は helpers/forklift-route.js
+function route(fork, L, special) {
+  return forkRoute(fork, L, F, special);
 }
 
-// until() が true になるまで（または seconds 秒）自動運転する。speedOf で運搬中の速さを変えられる
-function autoDrive(game, seconds, until, speedOf, fps) {
+// until() が true になるまで（または seconds 秒）自動運転する。speedOf で運搬中の速さを変えられる。
+// special: true なら狭所エリアを抜けて高得点の出荷口へ運ぶ（エリアの中はゆっくり走る）
+function autoDrive(game, seconds, until, speedOf, fps, special) {
   const fork = game.fork;
   const rate = fps || 60;
   let pts = null;
@@ -59,7 +40,7 @@ function autoDrive(game, seconds, until, speedOf, fps) {
     const k = (fork.load ? 'L' + fork.target : 'E') + fork.delivered + ':' + fork.lives;
     if (k !== key) {
       key = k;
-      pts = route(fork, L);
+      pts = route(fork, L, special);
       idx = 0;
     }
     let wp = pts[idx];
@@ -67,7 +48,8 @@ function autoDrive(game, seconds, until, speedOf, fps) {
     if (wp.final) {
       game.setPointer(wp.x, wp.y);
     } else {
-      const speed = fork.load ? (speedOf ? speedOf(fork.load.band) : (fork.load.band.min + fork.load.band.max) / 2) : 230 * L.s;
+      let speed = fork.load ? (speedOf ? speedOf(fork.load.band) : (fork.load.band.min + fork.load.band.max) / 2) : 230 * L.s;
+      if (fork.inHazard(L)) speed = (fork.load ? 70 : 110) * L.s;
       const dist = L.nose + fork.distanceFor(speed, L);
       const a = Math.atan2(wp.y - t.y, wp.x - t.x);
       game.setPointer(t.x + Math.cos(a) * dist, t.y + Math.sin(a) * dist);
@@ -225,7 +207,7 @@ test('重いコイルほど適正速度が遅く、出荷するたびに幅が�
 test('運んでいる間に速すぎると荷崩れメーターが増え、満タンでコイルが落ちる', () => {
   const { game } = startFork({ seed: 7 });
   const fork = game.fork;
-  park(fork, 0.36, 0.26, 0); // 右の壁まで、棚にも柱にも当たらない通り
+  park(fork, 0.36, 0.38, 0); // 右の壁まで、棚にも柱にも当たらない通り
   const load = giveLoad(fork, 15);
   const L = fork.layout();
   holdAhead(game, fork.distanceFor(load.band.max * 1.5, L), 1.5); // 加速して適正を超える
@@ -339,6 +321,98 @@ test('速すぎる運転・遅すぎる運転では、ミスが重なって終�
 });
 
 // ---------------------------------------------------------------------
+// 狭所エリアと高得点の出荷口
+// ---------------------------------------------------------------------
+
+test('狭所エリアは床に収まり、荷の山の間は車体が通れる。高得点の出荷口はエリアの奥', () => {
+  for (const [w, h] of [[1280, 720], [1920, 1080], [1024, 600], [800, 500], [1366, 768]]) {
+    const L = DC.ForkliftMode.buildLayout(F, w, h);
+    const where = `${w}x${h}`;
+    const z = L.hazard;
+    const sp = L.docks[L.special];
+    assert.ok(sp.cx > z.x && sp.cx < z.x + z.w && sp.cy > z.y && sp.cy < z.y + z.h, `${where}: 高得点の出荷口がエリアの外`);
+    // 荷の山と上下の壁・柵の間（すり抜ける道）は、車体の幅の1.4倍以上
+    const [a, b, c] = L.stacks;
+    const fence = L.fences[0];
+    const gaps = [fence.y - (a.y + a.h), b.y - z.y, fence.y - (c.y + c.h)];
+    for (const g of gaps) assert.ok(g >= L.hitR * 2 * 1.4, `${where}: すり抜ける道が狭い ${g.toFixed(1)}`);
+    // 荷の山どうしの横の間（曲がる場所）は、車体の長さ以上
+    assert.ok(b.x - (a.x + a.w) >= (F.bodyLength + F.forkLength) * L.s, `${where}: 曲がる場所が狭い`);
+    // 柵はエリアの下を右の壁まで（下から回り込めない）
+    assert.ok(fence.x + fence.w >= L.floor.x + L.floor.w - 1);
+  }
+});
+
+test('指定の出荷口は高得点の出荷口にならず、続けて同じにもならない', () => {
+  const { game } = startFork({ seed: 40 });
+  const fork = game.fork;
+  const L = fork.layout();
+  let prev = -1;
+  for (let i = 0; i < 50; i++) {
+    const k = fork.pickDock();
+    assert.notEqual(k, L.special);
+    assert.notEqual(k, prev);
+    prev = k;
+  }
+});
+
+test('高得点の出荷口は、どのコイルでも受け付けて、得点が倍', () => {
+  const { game } = startFork({ seed: 41 });
+  const fork = game.fork;
+  const L = fork.layout();
+  const d = L.docks[L.special];
+  giveLoad(fork, 15);
+  assert.notEqual(fork.target, L.special);
+  fork.load.carry = 10;
+  fork.load.green = 10;
+  // フォークの先が高得点の出荷口に入る位置で、止まっている
+  Object.assign(fork.truck, { x: d.cx - L.nose, y: d.cy, heading: 0, v: 0, state: 'drive' });
+  game.setPointer(d.cx, d.cy);
+  run(game, 1.2);
+  assert.equal(fork.delivered, 1);
+  assert.equal(fork.specialDelivered, 1);
+  assert.equal(fork.lastDelivery.special, true);
+  assert.equal(fork.score, Math.round((F.score.delivery + F.score.green) * F.specialMultiplier));
+});
+
+test('狭所エリアの中は、ゆっくり（止まっていても）納期メーターが増えない', () => {
+  const { game } = startFork({ seed: 42 });
+  const fork = game.fork;
+  park(fork, 0.62, 0.235, 0);
+  const load = giveLoad(fork, 15);
+  assert.ok(fork.inHazard(fork.layout()));
+  game.setPointer(fork.truck.x, fork.truck.y);
+  run(game, 4);
+  assert.equal(load.slow, 0);
+  assert.ok(fork.load, '納期遅れになった');
+});
+
+test('荷の山と柵にもぶつかる（めり込まない）', () => {
+  const { game } = startFork({ seed: 43 });
+  const fork = game.fork;
+  const L = fork.layout();
+  const fence = L.fences[0];
+  // 柵の下から、上向きに当てる
+  Object.assign(fork.truck, { x: fence.x + fence.w * 0.3, y: fence.y + fence.h + L.hitR + 2, heading: -Math.PI / 2, v: 100 * L.s, state: 'drive' });
+  game.setPointer(fork.truck.x, fence.y - 200);
+  run(game, 0.5);
+  assert.ok(fork.truck.y - L.hitR >= fence.y + fence.h - 0.5, '柵を抜けた');
+  assert.ok(fork.accidents.internal >= 1);
+});
+
+test('自動運転で狭所エリアをすり抜けて、高得点の出荷口へ出荷できる', () => {
+  for (const fps of [30, 60, 144]) {
+    const { game } = startFork({ seed: 44 });
+    const fork = game.fork;
+    const ok = autoDrive(game, 90, () => fork.specialDelivered >= 2, null, fps, true);
+    assert.ok(ok, `${fps}fps: 高得点の出荷口に出せない`);
+    assert.equal(fork.lives, F.lives, `${fps}fps: ミスした`);
+    assert.equal(fork.accidents.accident + fork.accidents.nearMiss, 0, `${fps}fps: 重い事故 ${JSON.stringify(fork.accidents)}`);
+    assert.ok(fork.score >= 2 * F.score.delivery * F.specialMultiplier, `${fps}fps: 得点 ${fork.score}`);
+  }
+});
+
+// ---------------------------------------------------------------------
 // 事故の区分（課内処理・微小災害・重大ヒヤリ・運搬事故）
 // ---------------------------------------------------------------------
 
@@ -394,7 +468,7 @@ test('重大ヒヤリ: 荷崩れメーターが8割を超えたら（落ちる�
   const { game } = startFork({ seed: 33 });
   const fork = game.fork;
   fork.score = 500;
-  park(fork, 0.36, 0.26, 0);
+  park(fork, 0.36, 0.38, 0);
   const load = giveLoad(fork, 15);
   const L = fork.layout();
   // 速すぎる運転で、メーターが8割を超えるまで
@@ -443,7 +517,7 @@ test('運搬事故: 運搬中に激突するとコイルが落ちる。−200点
 test('運搬事故: 荷崩れメーターが満タンになって落ちても運搬事故。減点は 0 点より下がらない', () => {
   const { game } = startFork({ seed: 36 });
   const fork = game.fork;
-  park(fork, 0.36, 0.26, 0);
+  park(fork, 0.36, 0.38, 0);
   giveLoad(fork, 15);
   fork.load.wobble = 0.999;
   fork.load.nearMiss = true;

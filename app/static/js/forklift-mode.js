@@ -70,6 +70,10 @@
         return { x: c.x - w / 2, y: c.y - h / 2, w: w, h: h, cx: c.x, cy: c.y };
       }),
       racks: cfg.racks.map(R),
+      hazard: cfg.hazard ? R(cfg.hazard) : null,
+      stacks: (cfg.stacks || []).map(R),
+      fences: (cfg.fences || []).map(R),
+      special: cfg.hazard ? cfg.specialDock : -1,
       pillars: cfg.pillars.map(function (p) {
         var c = P(p[0], p[1]);
         return { x: c.x, y: c.y, r: cfg.pillarRadius * s };
@@ -79,6 +83,8 @@
       nose: (cfg.bodyLength / 2 + cfg.forkLength) * s, // 車体の中心からフォークの先まで
       zone: cfg.zoneRadius * s
     };
+    // ぶつかる四角（棚・荷の山・柵）
+    L.walls = L.racks.concat(L.stacks, L.fences);
     return L;
   }
 
@@ -134,6 +140,8 @@
     this.lives = this.config.lives;
     this.score = 0;
     this.delivered = 0;
+    this.specialDelivered = 0; // そのうち高得点の出荷口へ出した数
+    this.unloadAt = -1;
     this.misses = { drop: 0, late: 0 };
     this.accidents = { internal: 0, minor: 0, nearMiss: 0, accident: 0 };
     this.banner = null; // 画面上部に出す事故の知らせ
@@ -281,8 +289,8 @@
     t.y = U.clamp(t.y, f.y + r, f.y + f.h - r);
     var i;
     var n;
-    for (i = 0; i < L.racks.length; i++) {
-      var k = L.racks[i];
+    for (i = 0; i < L.walls.length; i++) {
+      var k = L.walls[i];
       n = pushOut(t, U.clamp(t.x, k.x, k.x + k.w), U.clamp(t.y, k.y, k.y + k.h), r);
       if (n) contact(n.x, n.y);
     }
@@ -419,25 +427,46 @@
     return false;
   };
 
-  // 次の出荷口（続けて同じところにはしない）
+  // 次の指定の出荷口（高得点の出荷口は指定しない。続けて同じところにはしない）
   ForkliftMode.prototype.pickDock = function () {
-    var n = this.config.docks.length;
-    var k = Math.floor(this.game.rng() * n);
-    if (k === this.lastDock) k = (k + 1 + Math.floor(this.game.rng() * (n - 1))) % n;
+    var list = [];
+    for (var i = 0; i < this.config.docks.length; i++) {
+      if (i !== this.layout().special) list.push(i);
+    }
+    var k = list[Math.floor(this.game.rng() * list.length)];
+    if (k === this.lastDock && list.length > 1) k = list[(list.indexOf(k) + 1) % list.length];
     this.lastDock = k;
     return k;
+  };
+
+  // フォークの先が入っている出荷口（指定の出荷口か、高得点の出荷口）。無ければ -1
+  ForkliftMode.prototype.dockAtNose = function (L) {
+    var nose = this.nosePoint(L);
+    var pad = 6 * L.s;
+    var candidates = [this.target, L.special];
+    for (var i = 0; i < candidates.length; i++) {
+      var d = L.docks[candidates[i]];
+      if (!d) continue;
+      if (nose.x >= d.x - pad && nose.x <= d.x + d.w + pad && nose.y >= d.y - pad && nose.y <= d.y + d.h + pad) {
+        return candidates[i];
+      }
+    }
+    return -1;
+  };
+
+  ForkliftMode.prototype.inHazard = function (L) {
+    var z = L.hazard;
+    var t = this.truck;
+    return !!z && t.x >= z.x && t.x <= z.x + z.w && t.y >= z.y && t.y <= z.y + z.h;
   };
 
   ForkliftMode.prototype.tryUnload = function (L) {
     var c = this.config;
     var t = this.truck;
-    var dock = L.docks[this.target];
-    if (!dock) return false;
+    var index = this.dockAtNose(L);
+    if (index < 0) return false;
+    var dock = L.docks[index];
     var nose = this.nosePoint(L);
-    var pad = 6 * L.s;
-    if (nose.x < dock.x - pad || nose.x > dock.x + dock.w + pad || nose.y < dock.y - pad || nose.y > dock.y + dock.h + pad) {
-      return false;
-    }
     // 出荷口の奥まで速いまま入ったら「ガツン」。手前で減速が間に合えば、そのまま置ける
     var deep = Math.abs(nose.x - dock.cx) < dock.w * 0.25 && Math.abs(nose.y - dock.cy) < dock.h * 0.35;
     if (t.v > c.dockSpeed * L.s) {
@@ -451,6 +480,7 @@
     t.state = 'unload';
     t.timer = c.handleTime;
     t.v = 0;
+    this.unloadAt = index;
     return true;
   };
 
@@ -465,15 +495,19 @@
     var ratio = load.carry > 0 ? U.clamp(load.green / load.carry, 0, 1) : 1;
     // 重大ヒヤリがあった荷は、適正ボーナスなし
     var bonus = load.nearMiss ? 0 : Math.round(ratio * c.score.green);
-    var gain = c.score.delivery + bonus;
+    var index = this.unloadAt >= 0 ? this.unloadAt : this.target;
+    var special = index === L.special;
+    var gain = Math.round((c.score.delivery + bonus) * (special ? c.specialMultiplier : 1));
     this.score += gain;
     this.delivered += 1;
-    var dock = L.docks[this.target];
-    this.addPopup(dock.cx, dock.y - 16, '+' + gain + ' 出荷', [255, 255, 255], 1.4);
-    if (load.nearMiss) this.addPopup(dock.cx, dock.y - 38, 'ヒヤリあり ボーナスなし', c.accidents.nearMiss.rgb, 1.4);
-    else this.addPopup(dock.cx, dock.y - 38, '適正 ' + Math.round(ratio * 100) + '%', c.colors.green, 1.4);
+    if (special) this.specialDelivered += 1;
+    var dock = L.docks[index];
+    this.addPopup(dock.cx, dock.y + dock.h + 16, '+' + gain + (special ? ' 高得点' : ' 出荷'), special ? c.colors.special : [255, 255, 255], 1.4);
+    if (load.nearMiss) this.addPopup(dock.cx, dock.y + dock.h + 38, 'ヒヤリあり ボーナスなし', c.accidents.nearMiss.rgb, 1.4);
+    else this.addPopup(dock.cx, dock.y + dock.h + 38, '適正 ' + Math.round(ratio * 100) + '%', c.colors.green, 1.4);
     this.game.spawnExplosion(dock.cx, dock.cy, 24, [c.colors.dock, [255, 255, 255], c.colors.green], 0.6);
-    this.lastDelivery = { ratio: ratio, gain: gain, weight: load.weight, nearMiss: !!load.nearMiss };
+    this.lastDelivery = { ratio: ratio, gain: gain, weight: load.weight, nearMiss: !!load.nearMiss, special: special };
+    this.unloadAt = -1;
     this.load = null;
     this.target = -1;
   };
@@ -489,6 +523,8 @@
       var sp = L.slots[load.slot];
       if (Math.hypot(t.x - sp.x, t.y - sp.y) < L.zone) return true;
     }
+    // 狭所エリアの中は、ぶつからないようにゆっくりでよい
+    if (this.inHazard(L)) return true;
     if (this.target >= 0) {
       var d = L.docks[this.target];
       var nose = this.nosePoint(L);

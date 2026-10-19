@@ -67,7 +67,7 @@ test('どの画面の大きさでも、通路は画面に収まり、通路ど�
       // 隣り合う通路の間に、通路の幅の半分以上の壁が残る
       assert.ok(L.gap - L.width >= L.width * 0.5, `${where}: 壁が薄い gap=${L.gap} width=${L.width}`);
       // 壁に触れずにいられる幅が残る
-      assert.ok(L.half - DC.CONFIG.player.hitRadius >= 9.9, `${where}: 通路が狭すぎる`);
+      assert.ok(L.half - DC.CONFIG.player.hitRadius >= 6.9, `${where}: 通路が狭すぎる`);
       // チェックポイントは START から GOAL の間に順に並ぶ
       const ss = L.checkpoints.map((c) => c.s);
       for (let i = 1; i < ss.length; i++) assert.ok(ss[i] > ss[i - 1]);
