@@ -30,7 +30,7 @@ INIT_ANCHOR = '    web.mark_stage("画面を準備しています")'
 
 class BrokenStartupTests(IsolatedTestCase):
     config_changes = {"monitoring": {"heartbeat_seconds": 1, "idle_exit_seconds": 30,
-                                     "close_grace_seconds": 1}}
+                                     "close_grace_seconds": 1, "sleep_gap_seconds": 2}}
 
     def setUp(self) -> None:
         super().setUp()

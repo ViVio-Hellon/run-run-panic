@@ -25,7 +25,8 @@ def pycache_dirs() -> set[str]:
 
 class StartAppTests(IsolatedTestCase):
     config_changes = {"monitoring": {"heartbeat_seconds": 1, "idle_exit_seconds": 5,
-                                     "close_grace_seconds": 1}}
+                                     "close_grace_seconds": 1, "sleep_gap_seconds": 2,
+                                     "resume_grace_seconds": 5}}
 
     def setUp(self) -> None:
         super().setUp()

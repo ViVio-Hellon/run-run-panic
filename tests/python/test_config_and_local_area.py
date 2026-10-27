@@ -45,6 +45,26 @@ class AppConfigTests(IsolatedTestCase):
                 with self.assertRaises(app_config.ConfigError):
                     app_config.load(make_config(self.tmp, **change), refresh=True)
 
+    def test_自動終了の時間は_スリープや休止で誤って止まらない長さ(self) -> None:
+        conf = app_config.load(ROOT / "config" / "app.json", refresh=True)
+        self.assertGreaterEqual(conf.idle_exit_seconds, 600)
+        self.assertEqual(conf.sleep_gap_seconds, 30)
+        self.assertEqual(conf.resume_grace_seconds, 300)
+        self.assertGreaterEqual(conf.idle_exit_seconds, conf.sleep_gap_seconds + conf.heartbeat_seconds * 2)
+
+    def test_無応答の時間がスリープの見分けより短い設定はエラー(self) -> None:
+        # 30 + 15×2 = 60 秒より短いと、短いスリープでも誤って止まる
+        bad = make_config(self.tmp, monitoring={"idle_exit_seconds": 59})
+        with self.assertRaises(app_config.ConfigError) as ctx:
+            app_config.load(bad, refresh=True)
+        self.assertIn("sleep_gap_seconds", str(ctx.exception))
+        ok = make_config(self.tmp, monitoring={"idle_exit_seconds": 60})
+        self.assertEqual(app_config.load(ok, refresh=True).idle_exit_seconds, 60)
+        # スリープの見分けを短くすれば、短い時間も使える（テスト用の設定など）
+        short = make_config(self.tmp, monitoring={"heartbeat_seconds": 1, "idle_exit_seconds": 5,
+                                                  "sleep_gap_seconds": 2})
+        self.assertEqual(app_config.load(short, refresh=True).idle_exit_seconds, 5)
+
     def test_省略された節は既定値で補う(self) -> None:
         path = self.tmp / "min.json"
         path.write_text('{"app_id": "x", "display_name": "X", "local_dir_name": "X"}', encoding="utf-8")
@@ -52,6 +72,8 @@ class AppConfigTests(IsolatedTestCase):
         self.assertEqual(conf.port, 8765)
         self.assertEqual(conf.monitor_level, 1)
         self.assertEqual(conf.log_keep_days, 14)
+        self.assertEqual(conf.idle_exit_seconds, 600)
+        self.assertEqual(conf.resume_grace_seconds, 300)
 
     def test_ファイルが無い_壊れている(self) -> None:
         with self.assertRaises(app_config.ConfigError) as ctx:

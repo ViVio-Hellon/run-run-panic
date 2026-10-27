@@ -11,8 +11,20 @@
   1. 閉じた合図を受けても猶予（close_grace_seconds）を待つ。再読み込みでも合図は飛ぶ
   2. 裏に回った画面（別のタブ・最小化）は、心拍が間引かれても生きているものとして数える
   3. 1度も繋がっていなければ止めない（--no-browser での起動や、ブラウザーが開く前）
-  4. PC がスリープしていた後は待ち直す（時計だけが進んで「途絶えた」と見えるため）
+  4. PC がスリープしていた後は待ち直す（時計だけが進んで「途絶えた」と見えるため）。
+     スリープ明けは、ブラウザーが動き出すのが遅れることがあるので、長めに待つ（resume_grace）
   5. 処理中（busy）なら止めない。監視レベル2以上のアプリが処理中の判定を渡す
+  6. 心拍が途絶えたことだけで止めるのは、ブラウザーが落ちたときの保険。待ち時間（idle_sec）は
+     長めにとる（ふつうに閉じたときは、閉じた合図で早く止まる）。Python が少し長く残っても、
+     次の起動は動いているものに合流するので困らない
+
+スリープの見分け方:
+  見張りは tick 秒ごとに回る。前の回から、monotonic か壁時計（時刻）のどちらかが sleep_gap 秒より
+  多く進んでいたら、その間このプロセスは止まっていた（スリープ・休止）とみなす。
+  - Windows（Python 3.12 まで）の monotonic はスリープ中も進む。壁時計は戻った直後の時刻合わせで
+    戻ることがあるので、壁時計だけでは見逃す
+  - Linux などの monotonic はスリープ中は止まる。この場合は壁時計の飛びで分かる
+  どちらにも飛びが無いなら、monotonic で数えた待ち時間も進んでいないので、誤って止まらない。
 """
 from __future__ import annotations
 
@@ -41,6 +53,7 @@ class IdleWatch:
                  idle_sec: float, grace_sec: float,
                  busy: Optional[Callable[[], bool]] = None,
                  tick_sec: float = 1.0, sleep_gap_sec: float = 30.0,
+                 resume_grace_sec: float = 300.0,
                  clock: Callable[[], float] = time.monotonic,
                  wall: Callable[[], float] = time.time) -> None:
         self._stop = stop
@@ -49,6 +62,8 @@ class IdleWatch:
         self.grace_sec = grace_sec
         self.tick_sec = tick_sec
         self.sleep_gap_sec = sleep_gap_sec
+        # スリープ明けに、心拍が戻るのを待つ長さ（idle_sec より短くはしない）
+        self.resume_grace_sec = max(resume_grace_sec, idle_sec)
         self._clock = clock
         self._wall = wall
         self._lock = threading.Lock()
@@ -57,6 +72,9 @@ class IdleWatch:
         self._done = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._last_wall = wall()
+        self._last_mono = clock()
+        self._resume_until: Optional[float] = None  # スリープ明けの待ちが終わる時刻（monotonic）
+        self.resumes = 0
 
     # -- 画面から --------------------------------------------------------
     def beat(self, screen: str, *, visible: Optional[bool] = None) -> None:
@@ -64,6 +82,7 @@ class IdleWatch:
         now = self._clock()
         with self._lock:
             self._ever = True
+            self._resume_until = None  # 心拍が戻った。スリープ明けの待ちは終わり
             s = self._screens.setdefault(screen, _Screen(seen=now))
             s.seen = now
             s.leaving_at = None
@@ -100,14 +119,20 @@ class IdleWatch:
         now = self._clock()
         wall_now = self._wall()
         with self._lock:
-            if wall_now - self._last_wall > self.sleep_gap_sec:
-                # スリープから戻った。どの画面も今から数え直す
+            gap = max(now - self._last_mono, wall_now - self._last_wall)
+            if gap > self.sleep_gap_sec:
+                # スリープから戻った。どの画面も今から数え直し、心拍が戻るのを長めに待つ
                 for s in self._screens.values():
                     s.seen = now
-                log.info("スリープなどから戻りました（%.0f秒 止まっていました）", wall_now - self._last_wall)
+                self._resume_until = now + self.resume_grace_sec
+                self.resumes += 1
+                log.info("スリープなどから戻りました（%.0f秒 止まっていました）。心拍が戻るのを最大 %.0f秒 待ちます",
+                         gap, self.resume_grace_sec)
             self._last_wall = wall_now
+            self._last_mono = now
             if not self._ever:
                 return None
+            resuming = self._resume_until is not None and now < self._resume_until
             closed = silent = 0
             for key in list(self._screens):
                 s = self._screens[key]
@@ -116,7 +141,7 @@ class IdleWatch:
                         del self._screens[key]
                         closed += 1
                     continue
-                if not s.hidden and now - s.seen >= self.idle_sec:
+                if not s.hidden and not resuming and now - s.seen >= self.idle_sec:
                     del self._screens[key]
                     silent += 1
             if self._screens:

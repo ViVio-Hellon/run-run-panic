@@ -229,6 +229,8 @@ def start(conf: app_config.AppConfig, *, open_browser: bool = True) -> int:
         # 準備が失敗・停滞して理由の画面を出しているときも、その画面を閉じれば終わる
         watch = IdleWatch(stopper.request, idle_sec=conf.idle_exit_seconds,
                           grace_sec=conf.close_grace_seconds,
+                          sleep_gap_sec=conf.sleep_gap_seconds,
+                          resume_grace_sec=conf.resume_grace_seconds,
                           busy=lambda: bool(web.busy()))
         web.idle_watch = watch
         watch.start()

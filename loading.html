@@ -126,15 +126,28 @@
           var body = { token: token, screen: screenId, visible: document.visibilityState !== 'hidden' };
           for (var k in extra) body[k] = extra[k];
           var text = JSON.stringify(body);
-          if (extra && extra.leaving && navigator.sendBeacon) {
-            navigator.sendBeacon('/api/alive', new Blob([text], { type: 'text/plain' }));
-            return;
+          // 閉じる・裏に回る瞬間は sendBeacon で（ブラウザーが送り切る。この後タブが休止・凍結されても届く）
+          if (extra && (extra.leaving || extra.visible === false) && navigator.sendBeacon) {
+            if (navigator.sendBeacon('/api/alive', new Blob([text], { type: 'text/plain' }))) return;
           }
           fetch('/api/alive', { method: 'POST', cache: 'no-store', body: text }).catch(function () {});
         }
         alive({});
         setInterval(function () { alive({}); }, heartbeatMs);
-        window.addEventListener('pagehide', function () { alive({ leaving: true }); });
+        // 裏に回ったことを、すぐに知らせる。裏のタブはブラウザーが心拍を間引いたり止めたりするので、
+        // 知らせないと「応答が途絶えた」と見えて、バックエンドが誤って終了してしまう
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'hidden') alive({ visible: false });
+          else alive({});
+        });
+        window.addEventListener('pagehide', function (e) {
+          // 戻る/進むの控え（bfcache）に入るだけなら閉じたのではない
+          if (e.persisted) alive({ visible: false });
+          else alive({ leaving: true });
+        });
+        window.addEventListener('pageshow', function (e) {
+          if (e.persisted) alive({});
+        });
 
         function quit() {
           var button = $('quit');

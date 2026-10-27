@@ -32,7 +32,12 @@ _DEFAULTS: dict[str, Any] = {
     "version": "0.0.0",
     "monitor_level": 1,
     "server": {"host": "127.0.0.1", "port": 8765, "port_retry": 3},
-    "monitoring": {"heartbeat_seconds": 15, "idle_exit_seconds": 90, "close_grace_seconds": 8},
+    # idle_exit_seconds: 心拍が途絶えてから止めるまで。ブラウザーが落ちたときの保険なので長め
+    #   （閉じたときは閉じた合図で早く止まる）。スリープ・タブの休止で心拍が遅れても誤って止めない
+    # sleep_gap_seconds: 見張りがこれより長く止まっていたらスリープ明けとみなす
+    # resume_grace_seconds: スリープ明けに、心拍が戻るのを待つ長さ
+    "monitoring": {"heartbeat_seconds": 15, "idle_exit_seconds": 600, "close_grace_seconds": 8,
+                   "sleep_gap_seconds": 30, "resume_grace_seconds": 300},
     "retention": {"log_keep_days": 14, "work_keep_hours": 24},
 }
 
@@ -54,6 +59,8 @@ class AppConfig:
     heartbeat_seconds: float
     idle_exit_seconds: float
     close_grace_seconds: float
+    sleep_gap_seconds: float
+    resume_grace_seconds: float
     log_keep_days: int
     work_keep_hours: float
     path: Path
@@ -122,6 +129,17 @@ def parse(raw: Any, path: Path) -> AppConfig:
         # LAN から届く待ち受けにすると、ファイアウォールの警告と第三者からの操作の両方を招く
         raise ConfigError(f"server.host は 127.0.0.1 にしてください（いまは {host!r}）")
 
+    heartbeat = _number(monitoring["heartbeat_seconds"], "monitoring.heartbeat_seconds", minimum=1, maximum=600)
+    idle = _number(monitoring["idle_exit_seconds"], "monitoring.idle_exit_seconds", minimum=1, maximum=86400)
+    sleep_gap = _number(monitoring["sleep_gap_seconds"], "monitoring.sleep_gap_seconds", minimum=2, maximum=3600)
+    # 心拍が途絶えたと決める前に、スリープ明けを見分けられないといけない。
+    # 無応答の待ち時間が「スリープの見分け＋心拍2回分」より短いと、短いスリープでも誤って止まる
+    if idle < sleep_gap + heartbeat * 2:
+        raise ConfigError(
+            f"monitoring.idle_exit_seconds（{idle:g}秒）は、sleep_gap_seconds（{sleep_gap:g}秒）＋"
+            f"heartbeat_seconds の2倍（{heartbeat * 2:g}秒）以上にしてください。"
+            f"短いと、スリープやタブの休止から戻ったときに誤って終了します")
+
     return AppConfig(
         app_id=raw["app_id"],
         display_name=raw["display_name"],
@@ -131,12 +149,13 @@ def parse(raw: Any, path: Path) -> AppConfig:
         host=host,
         port=_number(server["port"], "server.port", minimum=1024, maximum=65000, integer=True),
         port_retry=_number(server["port_retry"], "server.port_retry", minimum=0, maximum=20, integer=True),
-        heartbeat_seconds=_number(monitoring["heartbeat_seconds"], "monitoring.heartbeat_seconds",
-                                  minimum=1, maximum=600),
-        idle_exit_seconds=_number(monitoring["idle_exit_seconds"], "monitoring.idle_exit_seconds",
-                                  minimum=1, maximum=86400),
+        heartbeat_seconds=heartbeat,
+        idle_exit_seconds=idle,
         close_grace_seconds=_number(monitoring["close_grace_seconds"], "monitoring.close_grace_seconds",
                                     minimum=0, maximum=3600),
+        sleep_gap_seconds=sleep_gap,
+        resume_grace_seconds=_number(monitoring["resume_grace_seconds"], "monitoring.resume_grace_seconds",
+                                     minimum=0, maximum=86400),
         log_keep_days=_number(retention["log_keep_days"], "retention.log_keep_days",
                               minimum=1, maximum=3650, integer=True),
         work_keep_hours=_number(retention["work_keep_hours"], "retention.work_keep_hours",

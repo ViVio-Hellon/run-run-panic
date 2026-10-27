@@ -1,7 +1,7 @@
 {
   "app_id": "dodge-chaos",
   "display_name": "DODGE CHAOS",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "monitor_level": 1,
   "local_dir_name": "DodgeChaos",
 
@@ -13,8 +13,10 @@
 
   "monitoring": {
     "heartbeat_seconds": 15,
-    "idle_exit_seconds": 90,
-    "close_grace_seconds": 8
+    "idle_exit_seconds": 600,
+    "close_grace_seconds": 8,
+    "sleep_gap_seconds": 30,
+    "resume_grace_seconds": 300
   },
 
   "retention": {

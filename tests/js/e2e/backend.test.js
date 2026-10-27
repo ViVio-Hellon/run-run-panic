@@ -97,7 +97,8 @@ test.before(async () => {
   const conf = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'app.json'), 'utf8'));
   conf.server.port = port;
   conf.server.port_retry = 0;
-  conf.monitoring = { heartbeat_seconds: 1, idle_exit_seconds: 6, close_grace_seconds: 1.5 };
+  // 心拍1秒・無応答6秒で終了・スリープの見分け2秒・スリープ明けは15秒待つ（本番は 15 / 600 / 30 / 300）
+  conf.monitoring = { heartbeat_seconds: 1, idle_exit_seconds: 6, close_grace_seconds: 1.5, sleep_gap_seconds: 2, resume_grace_seconds: 15 };
   const confPath = path.join(tmp, 'app.json');
   fs.writeFileSync(confPath, JSON.stringify(conf));
   env = { ...process.env, APP_LOCAL_DIR: path.join(tmp, 'local'), APP_CONFIG_PATH: confPath, PYTHONIOENCODING: 'utf-8' };
@@ -137,7 +138,7 @@ test('B1. バックエンドから配信したゲームが動き、心拍で画�
   assert.equal(await exitedWithin(child, 4000), false, '画面が残っているのに止まった');
 
   // 最後の画面を閉じたら、猶予の後に止まる
-  await page.close({ runBeforeUnload: true });
+  await page.close();
   assert.equal(await exitedWithin(child, 8000), true, '画面を閉じても止まらない');
   assert.equal(await child.exited, 0);
   assert.equal(fs.existsSync(path.join(tmp, 'local', 'runtime', 'instance.json')), false);
@@ -193,5 +194,123 @@ test('B3. タイトルの「アプリを終了」でバックエンドが止ま�
   assert.equal(await page.isVisible('.link-banner'), false);
   await page.screenshot({ path: path.join(SHOTS, 'B3-closed.png') });
   assert.deepEqual(problems, []);
+  await context.close();
+});
+
+// ---------------------------------------------------------------------
+// スリープ・タブの休止で、バックエンドが誤って終了しないこと
+// ---------------------------------------------------------------------
+
+// ページの中で: 心拍などの問い合わせを止める（タブが休止・凍結した状態）／戻す
+const BLOCK = () => {
+  window.__fetch = window.__fetch || window.fetch;
+  window.fetch = () => new Promise(() => {});
+};
+const UNBLOCK = () => {
+  if (window.__fetch) window.fetch = window.__fetch;
+};
+// ページの中で: タブが裏に回った（ブラウザーと同じく visibilitychange を出す）
+const HIDE = () => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+
+// このテストから起動したプロセス（Chromium とバックエンド）の pid を、子孫までたどって集める
+function descendants(rootPid) {
+  const rows = spawnSync('ps', ['-e', '-o', 'pid=,ppid='], { encoding: 'utf8' })
+    .stdout.trim()
+    .split('\n')
+    .map((l) => l.trim().split(/\s+/).map(Number));
+  const found = [];
+  const queue = [rootPid];
+  while (queue.length) {
+    const p = queue.shift();
+    for (const [c, pp] of rows) {
+      if (pp === p) {
+        found.push(c);
+        queue.push(c);
+      }
+    }
+  }
+  return found.filter((p) => p > 1 && p !== process.pid);
+}
+
+function signalAll(pids, sig) {
+  for (const p of pids) {
+    try {
+      process.kill(p, sig);
+    } catch (e) {
+      // すでに終わったプロセスは気にしない
+    }
+  }
+}
+
+const POSIX = process.platform !== 'win32';
+
+test('B4. スリープ明けにブラウザーの心拍が無応答の時間より遅れて戻っても、バックエンドは終了しない', { skip: !POSIX && 'プロセスの一時停止が使えない' }, async () => {
+  const child = await startBackend();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const { page, problems } = await openPage(context);
+  await page.waitForFunction(() => window.DodgeChaos.backendLink.state() === 'online');
+  // スリープ: ブラウザーの問い合わせが止まり、PC 全体（バックエンドも Chromium も）が止まる
+  await page.evaluate(BLOCK);
+  const pids = descendants(process.pid);
+  assert.ok(pids.includes(child.pid));
+  signalAll(pids, 'SIGSTOP');
+  await new Promise((r) => setTimeout(r, 4000)); // スリープの見分け（2秒）より長く
+  signalAll(pids, 'SIGCONT');
+  // 戻ってからも、ブラウザーの心拍は無応答の時間（6秒）より長く戻らない
+  assert.equal(await exitedWithin(child, 9000), false, 'スリープ明けに誤って終了した');
+  await page.evaluate(UNBLOCK);
+  await page.waitForFunction(() => window.DodgeChaos.backendLink.state() === 'online');
+  assert.equal(await exitedWithin(child, 3000), false);
+  assert.equal((await health()).screens, 1);
+  assert.deepEqual(problems, []);
+  // 閉じれば、今までどおり猶予の後に止まる（次のテストのために止めておく）
+  await page.close();
+  assert.equal(await exitedWithin(child, 8000), true, '閉じても止まらない');
+  await context.close();
+});
+
+// 起動待機・起動失敗の画面（loading.html）を開く。バックエンドの準備は終わっているので、
+// 準備中の応答を返して、この画面のまま置いておく
+async function openLoadingScreen(context) {
+  const lock = JSON.parse(fs.readFileSync(path.join(tmp, 'local', 'runtime', 'instance.json'), 'utf8'));
+  const html = fs
+    .readFileSync(path.join(ROOT, 'loading.html'), 'utf8')
+    .replace('<meta name="app-token" content="" />', `<meta name="app-token" content="${lock.token}" />`);
+  const page = await context.newPage();
+  await page.route('**/__loading', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
+  await page.route('**/api/health', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ready: false, stage: '準備しています', heartbeat_seconds: 1 }) })
+  );
+  await page.goto(`http://127.0.0.1:${port}/__loading`);
+  await page.waitForTimeout(1500); // 心拍が届いて、画面として数えられる
+  return page;
+}
+
+test('B5. 起動待機の画面が裏に回ってから問い合わせが止まっても、バックエンドは終了しない', { skip: !POSIX && 'lock の場所が違う' }, async () => {
+  const child = await startBackend();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await openLoadingScreen(context);
+  assert.equal((await health()).screens, 1);
+  await page.evaluate(HIDE);
+  await page.waitForTimeout(300); // 裏に回った合図（sendBeacon）が届く
+  await page.evaluate(BLOCK);
+  assert.equal(await exitedWithin(child, 10000), false, '裏に回った画面の休止で誤って終了した');
+  // テスト用の差し替え（route）を外してから閉じる。差し替え中のページは、閉じるときに
+  // 送りかけの通信を Playwright が打ち切ることがあり、閉じた合図が届かないため
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.close(); // 閉じた合図（pagehide → sendBeacon）で止まる
+  assert.equal(await exitedWithin(child, 8000), true, '閉じても止まらない');
+  await context.close();
+});
+
+test('B6. 対照: 表示中の起動待機の画面から応答が途絶えたら、保険としてバックエンドは終了する', { skip: !POSIX && 'lock の場所が違う' }, async () => {
+  const child = await startBackend();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await openLoadingScreen(context);
+  await page.evaluate(BLOCK);
+  assert.equal(await exitedWithin(child, 12000), true, '応答が途絶えても終了しない');
   await context.close();
 });
