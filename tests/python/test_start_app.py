@@ -141,6 +141,27 @@ class StartAppTests(IsolatedTestCase):
         self.post_alive(info.port, info.token, visible=True)
         self.assertEqual(proc.wait(20), 0)
 
+    def test_残った記録が壊れていても_PIDが別のプログラムでも_そのまま起動できる(self) -> None:
+        # 電源断で書きかけになった記録（以前は、いつまでも起動しなかった）
+        lock = launch_guard.lock_path()
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.write_text('{"app_id": "dodge-ch', encoding="utf-8")
+        proc = self.launch()
+        self.assertTrue(self.wait_ready(timeout=10)["ready"])
+        self.assertEqual(launch_guard.read_lock().pid, proc.pid)
+        self.assertEqual(self.run_tool("process_manager.py").returncode, 0)
+        proc.wait(15)
+        # 再起動の後、記録の番号を関係のないプログラムが使っている（起動途中のまま残った記録）
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.procs.append(other)
+        lock.write_text(json.dumps({"app_id": "dodge-chaos", "pid": other.pid, "port": 0, "url": "",
+                                    "started_at": time.time() - 86400}), encoding="utf-8")
+        started = time.monotonic()
+        proc = self.launch()
+        self.assertTrue(self.wait_ready(timeout=10)["ready"])
+        self.assertLess(time.monotonic() - started, 8, "起動途中と思って待ってしまった")
+        self.assertIsNone(other.poll(), "関係のないプログラムに手を出した")
+
     def test_画面が1度も繋がらなければ終わらない(self) -> None:
         proc = self.launch()
         self.wait_ready()

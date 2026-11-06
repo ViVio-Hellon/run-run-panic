@@ -39,6 +39,11 @@ HEALTH_TIMEOUT_SEC = 1.5
 STARTING_PORT = 0
 STARTING_WAIT_SEC = 20.0
 REPLACE_WAIT_SEC = 10.0
+# 記録のプロセスがこのアプリと確かめられたのに応答しないとき、終わらせるまでに待つ秒数
+UNRESPONSIVE_WAIT_SEC = 5.0
+# 終わらせるよう頼んでから、強制終了するまでの秒数
+TERMINATE_WAIT_SEC = 5.0
+CLEANED_HINT = "片付けました。Start.vbs で起動できます"
 
 
 @dataclass
@@ -122,6 +127,11 @@ def read_lock() -> Optional[LockInfo]:
     except (OSError, ValueError, TypeError) as exc:
         log.warning("起動の記録を読めませんでした: %s", exc)
         return None
+
+
+def lock_unreadable() -> bool:
+    """記録のファイルはあるのに読めない（電源断で書きかけ・形の違う記録）。"""
+    return lock_path().exists() and read_lock() is None
 
 
 def remove_lock(*, only_mine: bool = True) -> None:
@@ -280,6 +290,44 @@ def verify_instance(info: "LockInfo") -> tuple[bool, str]:
     return identity_matches(process_identity(info.pid), info.started_at), "実行ファイルと起動時刻"
 
 
+def owner_of(info: "LockInfo") -> str:
+    """記録の PID が今どうなっているか。
+
+    'gone'  … そのプロセスは居ない
+    'self'  … 自分自身（再起動の後、たまたま同じ番号を割り当てられた。記録は前回の残り）
+    'other' … 動いているが、このアプリではない（Windows は PID を使い回す）
+    'ours'  … このアプリ（コマンドライン、または実行ファイルと起動時刻が合う）
+    """
+    if info.pid == os.getpid():
+        return "self"
+    if not is_process_alive(info.pid):
+        return "gone"
+    verified, _how = verify_instance(info)
+    return "ours" if verified else "other"
+
+
+def terminate_process(pid: int, *, timeout: float = TERMINATE_WAIT_SEC) -> bool:
+    """PID を指定して1つだけ止める（プロセス名では止めない）。止まったら True。
+
+    呼ぶ前に、このアプリのプロセスだと確かめておくこと。
+    """
+    for hard in (False, True):
+        try:
+            if os.name == "nt":
+                cmd = ["taskkill", "/PID", str(pid)] + (["/F"] if hard else [])
+                subprocess.run(cmd, capture_output=True, text=True, timeout=10, creationflags=_no_window())
+            else:
+                os.kill(pid, 9 if hard else 15)
+        except (OSError, subprocess.SubprocessError) as exc:
+            log.warning("pid=%s を止められませんでした: %s", pid, exc)
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not is_process_alive(pid):
+                return True
+            time.sleep(0.2)
+    return not is_process_alive(pid)
+
+
 def looks_like_this_app(pid: int, app_root: str) -> bool:
     """コマンドラインに、このアプリの起動スクリプトの場所が入っているか。
 
@@ -382,21 +430,64 @@ class GuardResult:
 
 
 def check_existing() -> GuardResult:
-    """すでに同じアプリが動いていないか。動いていれば合流先の URL を返す。"""
+    """すでに同じアプリが動いていないか。動いていれば合流先の URL を返す。
+
+    「記録の PID が動いている」だけでは起動中と判断しない。PC を再起動すると、Windows は
+    同じ番号を別のプログラムに割り当てることがある。そのままだと、いつまでも起動中と
+    判断して画面に接続できない。起動確認の応答か、PID の照合（コマンドライン、または
+    実行ファイルと起動時刻）が合うときだけ起動中とみなし、合わなければ記録を片付けて起動する。
+    """
     info = read_lock()
     if info is None:
+        if lock_unreadable():
+            # 読めない記録が残っていると、作り直せずに起動の判定を繰り返してしまう
+            log.warning("起動の記録が壊れていました。%s", CLEANED_HINT)
+            remove_lock(only_mine=False)
+            return GuardResult(True, reason="壊れていた起動の記録を片付けました")
         return GuardResult(True, reason="記録なし")
-    if not is_process_alive(info.pid):
+    owner = owner_of(info)
+    if owner == "gone":
         remove_lock(only_mine=False)
-        return GuardResult(True, reason=f"記録は残っていたが pid {info.pid} は終了していた")
+        return GuardResult(True, reason=f"記録は残っていたが pid {info.pid} の前回のツールは終了していた")
+
+    # このアプリが記録のポートで応答していれば、動いている（合流する）
+    if info.port != STARTING_PORT:
+        health = probe_health(info.port)
+        if is_our_app(health):
+            return _join_or_replace(info, health)
+    if owner == "self":
+        remove_lock(only_mine=False)
+        return GuardResult(True, reason="記録は前回の残り（今の自分と同じ番号だった）")
+    if owner == "other":
+        log.warning("記録の pid=%s は別のプログラムでした（PID の使い回し）。%s", info.pid, CLEANED_HINT)
+        remove_lock(only_mine=False)
+        return GuardResult(True, reason=f"記録の pid {info.pid} は別のプログラムだった")
     if info.port == STARTING_PORT:
         return _wait_for_starting(info)
+    return _replace_unresponsive(info)
 
-    health = probe_health(info.port)
-    if not is_our_app(health):
-        remove_lock(only_mine=False)
-        return GuardResult(True, reason="記録のプロセスはこのアプリではなかった")
 
+def _replace_unresponsive(info: "LockInfo") -> GuardResult:
+    """前回のツールが本当に残っているが応答しない。少し待ってから終わらせて起動し直す。"""
+    log.warning("前回のツール（pid=%s）が応答しません。%.0f秒 待ちます", info.pid, UNRESPONSIVE_WAIT_SEC)
+    deadline = time.monotonic() + UNRESPONSIVE_WAIT_SEC
+    while time.monotonic() < deadline:
+        health = probe_health(info.port, timeout=0.5)
+        if is_our_app(health):
+            return _join_or_replace(info, health)
+        if not is_process_alive(info.pid):
+            remove_lock(only_mine=False)
+            return GuardResult(True, reason="前回のツールは終了していた")
+        time.sleep(0.3)
+    log.warning("前回のツール（pid=%s）を終わらせてから起動し直します", info.pid)
+    if not terminate_process(info.pid):
+        log.warning("前回のツール（pid=%s）を終わらせられませんでした。このまま起動します", info.pid)
+    remove_lock(only_mine=False)
+    return GuardResult(True, reason="応答しない前回のツールを終わらせた")
+
+
+def _join_or_replace(info: "LockInfo", health: dict) -> GuardResult:
+    """このアプリが応答している。同じ版なら合流、違う版なら入れ替える。"""
     running = str(health.get("version", ""))
     mine = _config().version
     if running and running != mine:

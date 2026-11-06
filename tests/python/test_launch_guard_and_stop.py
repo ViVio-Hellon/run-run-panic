@@ -94,6 +94,48 @@ class LaunchGuardTests(GuardTestCase):
         self.assertIsNone(launch_guard.read_lock())
         self.assertIsNone(proc.poll(), "無関係なプロセスに手を出してはいけない")
 
+    def test_起動途中の記録でもPIDが別のプログラムなら待たずに起動する(self) -> None:
+        sleeper = self.tmp / "sleeper.py"
+        sleeper.write_text(SLEEPER, encoding="utf-8")
+        proc = self.spawn(sleeper)
+        self.write_raw_lock(pid=proc.pid, port=launch_guard.STARTING_PORT, started_at=time.time() - 86400)
+        started = time.monotonic()
+        result = launch_guard.check_existing()
+        self.assertTrue(result.should_start, result.reason)
+        self.assertLess(time.monotonic() - started, 3, "起動途中と思って待ってしまった")
+        self.assertIsNone(launch_guard.read_lock())
+        self.assertIsNone(proc.poll(), "無関係なプロセスに手を出してはいけない")
+
+    def test_壊れた記録は片付けて起動する(self) -> None:
+        # 電源断で書きかけになった記録。以前は作り直せずに起動の判定を繰り返していた
+        launch_guard.lock_path().write_text('{"app_id": "dodge-ch', encoding="utf-8")
+        result = launch_guard.check_existing()
+        self.assertTrue(result.should_start)
+        self.assertFalse(launch_guard.lock_path().exists())
+        self.assertTrue(launch_guard.try_acquire())
+
+    def test_記録のPIDが自分自身なら前回の残りとして片付ける(self) -> None:
+        # 再起動の後、たまたま前回と同じ番号を割り当てられた（自分を止めてはいけない）
+        self.write_raw_lock(pid=self_pid(), port=self.port, app_root=str(self.tmp / "AppRoot"))
+        result = launch_guard.check_existing()
+        self.assertTrue(result.should_start)
+        self.assertIsNone(launch_guard.read_lock())
+
+    def test_前回のツールが残っていて応答しなければ_終わらせてから起動する(self) -> None:
+        fake_root = self.tmp / "AppRoot"
+        fake_root.mkdir()
+        script = fake_root / "start_app.py"
+        script.write_text(SLEEPER, encoding="utf-8")
+        proc = self.spawn(script)  # このアプリ（照合が合う）だが、何も応答しない
+        self.write_raw_lock(pid=proc.pid, port=self.port, app_root=str(fake_root))
+        started = time.monotonic()
+        result = launch_guard.check_existing()
+        waited = time.monotonic() - started
+        self.assertTrue(result.should_start, result.reason)
+        self.assertGreaterEqual(waited, launch_guard.UNRESPONSIVE_WAIT_SEC - 0.5, "待たずに終わらせた")
+        self.assertIsNotNone(proc.wait(5), "前回のツールが残っている")
+        self.assertIsNone(launch_guard.read_lock())
+
     def test_同じアプリが動いていれば合流する(self) -> None:
         self.run_server()
         self.write_raw_lock(pid=self_pid(), port=self.port, url=f"http://127.0.0.1:{self.port}/")
@@ -142,17 +184,27 @@ class ProcessManagerTests(GuardTestCase):
         self.assertEqual(result.method, "stale")
         self.assertIsNone(launch_guard.read_lock())
 
-    def test_このアプリと確認できないプロセスは止めない(self) -> None:
+    def test_記録のPIDが別のプログラムなら止めずに記録だけ片付ける(self) -> None:
+        # PC の再起動の後、Windows が同じ番号を別のプログラムに割り当てた
         sleeper = self.tmp / "other_app.py"
         sleeper.write_text(SLEEPER, encoding="utf-8")
         proc = self.spawn(sleeper)
         self.write_raw_lock(pid=proc.pid, port=self.port, app_root=str(self.tmp / "AppRoot"))
         result = process_manager.stop(force=True)
-        self.assertEqual(result.code, process_manager.EXIT_FAILED)
-        self.assertEqual(result.method, "unverified")
+        self.assertEqual(result.code, process_manager.EXIT_OK, result.message)
+        self.assertEqual(result.method, "stale-other")
+        self.assertIn("片付けました。Start.vbs で起動できます", result.message)
         time.sleep(0.3)
         self.assertIsNone(proc.poll(), "無関係なプロセスを止めてしまった")
-        self.assertIsNotNone(launch_guard.read_lock())
+        self.assertIsNone(launch_guard.read_lock(), "記録が残っている")
+
+    def test_壊れた記録はstopで片付ける(self) -> None:
+        launch_guard.lock_path().write_text('{"app_id": "dodge-ch', encoding="utf-8")
+        result = process_manager.stop()
+        self.assertEqual(result.code, process_manager.EXIT_OK)
+        self.assertEqual(result.method, "stale")
+        self.assertIn("片付けました", result.message)
+        self.assertFalse(launch_guard.lock_path().exists())
 
     def test_応答しないこのアプリはPIDで止める(self) -> None:
         fake_root = self.tmp / "AppRoot"
@@ -238,7 +290,7 @@ class IdentityFallbackTests(GuardTestCase):
         self.assertEqual(result.code, process_manager.EXIT_OK, result.message)
         self.assertIsNotNone(proc.wait(5))
 
-    def test_コマンドラインが読めず起動時刻も合わなければ止めない(self) -> None:
+    def test_コマンドラインが読めず起動時刻も合わなければ止めずに記録だけ片付ける(self) -> None:
         sleeper = self.tmp / "sleeper.py"
         sleeper.write_text(SLEEPER, encoding="utf-8")
         proc = self.spawn(sleeper)
@@ -250,8 +302,11 @@ class IdentityFallbackTests(GuardTestCase):
             result = process_manager.stop(force=True)
         finally:
             launch_guard.process_command_line = original
-        self.assertEqual(result.code, process_manager.EXIT_FAILED)
+        self.assertEqual(result.code, process_manager.EXIT_OK, result.message)
+        self.assertEqual(result.method, "stale-other")
+        time.sleep(0.3)
         self.assertIsNone(proc.poll(), "無関係なプロセスを止めてしまった")
+        self.assertIsNone(launch_guard.read_lock())
 
 
 class StopVerificationTests(GuardTestCase):
@@ -269,7 +324,10 @@ class StopVerificationTests(GuardTestCase):
             result = process_manager.stop(force=True)
         finally:
             process_manager.GRACEFUL_WAIT_SEC, process_manager.TERMINATE_WAIT_SEC = original
-        self.assertEqual(result.code, process_manager.EXIT_FAILED)
         self.assertNotIn("正常に終了しました", result.message)
+        # 記録の PID はこのアプリではない（使い回された番号）。そのプログラムには手を出さず、
+        # 残った記録だけを片付ける
+        self.assertEqual(result.method, "stale-other", result.message)
+        time.sleep(0.3)
         self.assertIsNone(proc.poll(), "確認できないプロセスを止めてしまった")
-        self.assertIsNotNone(launch_guard.read_lock(), "残っているのに記録を消した")
+        self.assertIsNone(launch_guard.read_lock())

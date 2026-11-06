@@ -6,7 +6,9 @@
     1. まずアプリ自身へ正常終了を要求する（POST /api/shutdown）
     2. 応答しないときだけ、記録した PID を使う
     3. PID で止める前に、そのプロセスのコマンドラインにこのアプリの場所が
-       入っているかを確かめる
+       入っているか（読めなければ実行ファイルと起動時刻が合うか）を確かめる。
+       合わなければ、PC の再起動で番号が別のプログラムに使い回されたもの。
+       そのプログラムには手を出さず、残った記録だけを片付ける
     4. python.exe をプロセス名だけで一括終了することはしない
 
 処理中のもの（監視レベル2以上のアプリの実行キューなど）があるときは止めずに知らせる。
@@ -19,7 +21,7 @@
 
 戻り値（stop.bat もそのまま返す）:
     0  止めた / もともと動いていない
-    1  止められなかった（応答しない・このアプリか確かめられない）
+    1  止められなかった（このアプリが応答せず、終了もできない）
     2  止めなかった（処理中のものがある。--force で止める）
 """
 from __future__ import annotations
@@ -84,6 +86,11 @@ def stop(*, force: bool = False) -> StopResult:
 
     info = launch_guard.read_lock()
     if info is None:
+        if launch_guard.lock_unreadable():
+            # 電源断で書きかけになった記録など。残っていると次の起動ができない
+            launch_guard.remove_lock(only_mine=False)
+            log.info("壊れていた起動の記録を%s", launch_guard.CLEANED_HINT)
+            return StopResult(EXIT_OK, "stale", "壊れていた起動の記録を" + launch_guard.CLEANED_HINT)
         return StopResult(EXIT_OK, "none", "起動していません")
 
     health = launch_guard.probe_health(info.port) if info.port else None
@@ -113,17 +120,22 @@ def stop(*, force: bool = False) -> StopResult:
 def _stop_by_pid(info, *, force: bool) -> StopResult:
     import launch_guard
 
-    if not launch_guard.is_process_alive(info.pid):
+    if not launch_guard.is_process_alive(info.pid) or info.pid == os.getpid():
         launch_guard.remove_lock(only_mine=False)
-        return StopResult(EXIT_OK, "stale", "動いていませんでした（残っていた記録を片付けました）")
+        log.info("動いていませんでした。残っていた記録を%s", launch_guard.CLEANED_HINT)
+        return StopResult(EXIT_OK, "stale", "動いていませんでした。残っていた記録を" + launch_guard.CLEANED_HINT)
 
     # --- 3. 本当にこのアプリか確かめる ---
     verified, how = launch_guard.verify_instance(info)
     if not verified:
-        log.warning("pid=%s はこのアプリと確認できないため停止しません（%s）", info.pid, how)
-        return StopResult(EXIT_FAILED, "unverified",
-                          f"pid {info.pid} がこのアプリか確認できないため止めませんでした。\n"
-                          f"    タスクマネージャーで確認してください（記録: {launch_guard.lock_path()}）")
+        # PC の再起動の後、Windows が同じ番号を別のプログラムに割り当てた（PID の使い回し）。
+        # このアプリは動いていない。そのプログラムには手を出さず、残った記録だけを片付ける
+        launch_guard.remove_lock(only_mine=False)
+        log.warning("pid=%s はこのアプリではありません（%s で照合）。止めずに、残っていた記録を%s",
+                    info.pid, how, launch_guard.CLEANED_HINT)
+        return StopResult(EXIT_OK, "stale-other",
+                          f"pid {info.pid} は別のプログラムでした（このアプリは動いていません）。"
+                          "残っていた記録を" + launch_guard.CLEANED_HINT)
 
     log.info("pid=%s はこのアプリと確認しました（%s）。終了を要求します", info.pid, how)
     if not _terminate(info.pid, hard=False):
