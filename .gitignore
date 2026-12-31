@@ -4,11 +4,11 @@ node_modules/
 # テスト結果・スクリーンショット
 test-results/
 
-# Python のキャッシュ（通常はローカル領域へ向けるので作られないが、念のため）
-__pycache__/
-*.pyc
-
 # OS / エディタ
 .DS_Store
 Thumbs.db
 *.log
+
+# Rust の作業物
+/target/
+/src-tauri/gen/

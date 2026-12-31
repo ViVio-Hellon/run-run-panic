@@ -1,51 +1,21 @@
 @echo off
 rem  --- keep this file in CP932 (Shift-JIS) with CRLF line endings ---
-rem  Keep everything above the chcp line ASCII; see start.bat for why.
+rem  Everything above the chcp line must stay ASCII (core/tests/launch_files.rs).
 chcp 932 >nul 2>&1
 rem ===================================================================
-rem  DODGE CHAOS 停止
-rem
-rem  このアプリだけを止めます。同じPCで動く他の Python アプリは
-rem  影響を受けません（プロセス名で一括終了はしません）。
+rem  DODGE CHAOS 停止（人が使う入口）
 rem
 rem      stop.bat            停止する
 rem      stop.bat --status   動いているか確認するだけ
 rem      stop.bat --force    応答しないときに強制終了する
 rem
-rem  戻り値: 0 = 止めた・動いていない / 1 = 止められなかった
-rem          2 = 処理中のため止めなかった（--force で止める）
+rem  戻り値: 0 = 止めた・動いていない / 3 = 処理中のため止めなかった / 1 = 失敗
 rem ===================================================================
 setlocal
-
-pushd "%~dp0" || (
-    echo [エラー] このフォルダーに移動できませんでした: %~dp0
-    pause
+set "EXE=%~dp0DodgeChaos.exe"
+if not exist "%EXE%" (
+    echo DodgeChaos.exe が見つかりません: %~dp0
     exit /b 1
 )
-title DODGE CHAOS - 停止
-
-set "RC=1"
-python --version >nul 2>&1
-if errorlevel 1 (
-    echo [エラー] Python が見つかりません。
-    goto :failed
-)
-
-python process_manager.py %*
-set "RC=%errorlevel%"
-if not "%RC%"=="0" (
-    echo.
-    echo 止められなかったものがあります。上のメッセージを確認してください。
-    echo 応答しない・処理中でも止めてよければ、次を実行してください:
-    echo     stop.bat --force
-    echo.
-    goto :failed
-)
-popd
-endlocal
-exit /b 0
-
-:failed
-pause
-popd
-endlocal & exit /b %RC%
+start "" /b /wait "%EXE%" --stop %*
+exit /b %errorlevel%

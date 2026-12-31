@@ -1,0 +1,25 @@
+# DODGE CHAOS の EXE（1つ）。中身は ../core
+#   DodgeChaos.exe             デスクトップ版（窓・ポートなし）
+#   DodgeChaos.exe --browser   ブラウザ版（Start.vbs / start.bat から）
+[package]
+name = "dodge-chaos"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "DodgeChaos"
+path = "src/main.rs"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+webbrowser = "1"
+dodge-core = { path = "../core" }

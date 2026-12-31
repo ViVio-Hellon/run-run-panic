@@ -1,79 +1,33 @@
 'use strict';
 
 /*
- * Python のバックエンド（start_app.py）から起動したときの実ブラウザーでの確認。
+ * EXE のブラウザ版（--browser）から配信したゲームの、実ブラウザーでの確認。
  *   npm run test:e2e
  *
- * ローカル領域と設定は一時フォルダーに切り替えるので、本番の %LOCALAPPDATA% は汚さない。
  * 心拍・自動終了の間隔は短くした設定で動かす。
  */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
+const { chromium } = require('playwright');
+const { Bench, ROOT, exitedWithin, health: healthOf } = require('./_exe');
 
-let chromium;
-try {
-  ({ chromium } = require('playwright'));
-} catch (e) {
-  console.error('Playwright が見つかりません。先に `npm install` を実行してください。');
-  process.exit(1);
-}
-
-const ROOT = path.resolve(__dirname, '..', '..', '..');
 const SHOTS = path.join(ROOT, 'test-results', 'e2e');
-const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 let browser;
-let tmp;
-let env;
-let port;
-const children = [];
+let bench;
+let url;
 
-function freePort() {
-  return new Promise((resolve) => {
-    const srv = net.createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const p = srv.address().port;
-      srv.close(() => resolve(p));
-    });
-  });
+async function startBackend() {
+  const child = await bench.browser();
+  url = child.url;
+  return child;
 }
 
-function startBackend() {
-  const child = spawn(PYTHON, [path.join(ROOT, 'start_app.py'), '--no-browser'], { cwd: tmp, env });
-  children.push(child);
-  child.exited = new Promise((resolve) => child.on('exit', (code) => resolve(code)));
-  return new Promise((resolve, reject) => {
-    let out = '';
-    const timer = setTimeout(() => reject(new Error('起動しませんでした: ' + out)), 20000);
-    child.stdout.on('data', (d) => {
-      out += d.toString();
-      if (out.includes('起動しました')) {
-        clearTimeout(timer);
-        resolve(child);
-      }
-    });
-    child.stderr.on('data', (d) => (out += d.toString()));
-  });
-}
-
-function runTool(script, ...args) {
-  return spawnSync(PYTHON, [path.join(ROOT, script), ...args], { cwd: tmp, env, encoding: 'utf8' });
-}
-
-async function health() {
-  const res = await fetch(`http://127.0.0.1:${port}/api/health`);
-  return res.json();
-}
-
-function exitedWithin(child, ms) {
-  return Promise.race([child.exited.then(() => true), new Promise((r) => setTimeout(() => r(false), ms))]);
-}
+const health = () => healthOf(url);
 
 async function openPage(context) {
   const page = await context.newPage();
@@ -85,30 +39,21 @@ async function openPage(context) {
       problems.push(`console.error: ${msg.text()}`);
     }
   });
-  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.goto(url);
   await page.waitForFunction(() => window.DodgeChaos && window.DodgeChaos.game && window.DodgeChaos.backendLink);
   return { page, problems };
 }
 
 test.before(async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dodge-chaos-backend-'));
-  port = await freePort();
-  const conf = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'app.json'), 'utf8'));
-  conf.server.port = port;
-  conf.server.port_retry = 0;
-  // 心拍1秒・無応答6秒で終了・スリープの見分け2秒・スリープ明けは15秒待つ（本番は 15 / 600 / 30 / 300）
-  conf.monitoring = { heartbeat_seconds: 1, idle_exit_seconds: 6, close_grace_seconds: 1.5, sleep_gap_seconds: 2, resume_grace_seconds: 15 };
-  const confPath = path.join(tmp, 'app.json');
-  fs.writeFileSync(confPath, JSON.stringify(conf));
-  env = { ...process.env, APP_LOCAL_DIR: path.join(tmp, 'local'), APP_CONFIG_PATH: confPath, PYTHONIOENCODING: 'utf-8' };
+  // 心拍1秒・無応答6秒で終了・スリープの見分け2秒・スリープ明けは15秒待つ（本番は 15 / 180 / 30 / 300）
+  bench = new Bench({ heartbeat_seconds: 1, idle_exit_seconds: 6, close_grace_seconds: 1.5, sleep_gap_seconds: 2, resume_grace_seconds: 15 });
   browser = await chromium.launch();
 });
 
 test.after(async () => {
   if (browser) await browser.close();
-  for (const child of children) if (child.exitCode === null) child.kill();
-  fs.rmSync(tmp, { recursive: true, force: true });
+  await bench.close();
 });
 
 test('B1. バックエンドから配信したゲームが動き、心拍で画面が数えられる', async () => {
@@ -141,18 +86,18 @@ test('B1. バックエンドから配信したゲームが動き、心拍で画�
   await page.close();
   assert.equal(await exitedWithin(child, 8000), true, '画面を閉じても止まらない');
   assert.equal(await child.exited, 0);
-  assert.equal(fs.existsSync(path.join(tmp, 'local', 'runtime', 'instance.json')), false);
+  assert.equal(bench.state(), null);
   assert.deepEqual(problems.concat(second.problems), []);
   await context.close();
 });
 
-test('B2. バックエンドが止まると帯で知らせ、起動し直すと再読み込みを促す', async () => {
+test('B2. バックエンドが止まると帯で知らせ、起動し直した画面では元に戻る', async () => {
   await startBackend();
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const { page, problems } = await openPage(context);
   await page.waitForFunction(() => window.DodgeChaos.backendLink.state() === 'online');
 
-  const stopped = runTool('process_manager.py');
+  const stopped = bench.run('--stop');
   assert.equal(stopped.status, 0, stopped.stdout + stopped.stderr);
   await page.waitForFunction(() => window.DodgeChaos.backendLink.state() === 'offline', null, { timeout: 8000 });
   assert.ok(await page.isVisible('.link-banner'));
@@ -165,14 +110,14 @@ test('B2. バックエンドが止まると帯で知らせ、起動し直すと�
   await page.waitForTimeout(500);
   assert.ok(await page.evaluate(() => window.DodgeChaos.game.time > 0.2));
 
-  // 起動し直すと鍵が変わるので、古い画面には再読み込みを促す
+  // 起動し直すとポートが変わる。新しい画面で開き直せば、帯は出ない
   const again = await startBackend();
-  await page.waitForFunction(() => window.DodgeChaos.backendLink.state() === 'restarted', null, { timeout: 8000 });
-  assert.match(await page.textContent('.link-banner'), /再読み込み/);
-  await page.reload();
-  await page.waitForFunction(() => window.DodgeChaos.backendLink && window.DodgeChaos.backendLink.state() === 'online');
-  assert.equal(await page.isVisible('.link-banner'), false);
-  assert.deepEqual(problems, []);
+  const fresh = await openPage(context);
+  await fresh.page.waitForFunction(() => window.DodgeChaos.backendLink.state() === 'online');
+  assert.equal(await fresh.page.isVisible('.link-banner'), false);
+  assert.deepEqual(problems.concat(fresh.problems), []);
+  await page.close();
+  await fresh.page.close();
   await context.close();
   assert.equal(await exitedWithin(again, 8000), true);
 });
@@ -188,7 +133,7 @@ test('B3. タイトルの「アプリを終了」でバックエンドが止ま�
   assert.equal(await page.isVisible('#title-screen'), false);
   assert.equal(await exitedWithin(child, 8000), true, 'バックエンドが止まらない');
   assert.equal(await child.exited, 0);
-  assert.equal(fs.existsSync(path.join(tmp, 'local', 'runtime', 'instance.json')), false);
+  assert.equal(bench.state(), null);
   // 止めた後に「接続が切れました」の帯は出さない
   await page.waitForTimeout(2500);
   assert.equal(await page.isVisible('.link-banner'), false);
@@ -275,21 +220,21 @@ test('B4. スリープ明けにブラウザーの心拍が無応答の時間よ�
 // 起動待機・起動失敗の画面（loading.html）を開く。バックエンドの準備は終わっているので、
 // 準備中の応答を返して、この画面のまま置いておく
 async function openLoadingScreen(context) {
-  const lock = JSON.parse(fs.readFileSync(path.join(tmp, 'local', 'runtime', 'instance.json'), 'utf8'));
+  const token = /name="app-token" content="([^"]+)"/.exec(await (await fetch(url)).text())[1];
   const html = fs
     .readFileSync(path.join(ROOT, 'loading.html'), 'utf8')
-    .replace('<meta name="app-token" content="" />', `<meta name="app-token" content="${lock.token}" />`);
+    .replace('<meta name="app-token" content="" />', `<meta name="app-token" content="${token}" />`);
   const page = await context.newPage();
   await page.route('**/__loading', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
   await page.route('**/api/health', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ready: false, stage: '準備しています', heartbeat_seconds: 1 }) })
   );
-  await page.goto(`http://127.0.0.1:${port}/__loading`);
+  await page.goto(`${url}__loading`);
   await page.waitForTimeout(1500); // 心拍が届いて、画面として数えられる
   return page;
 }
 
-test('B5. 起動待機の画面が裏に回ってから問い合わせが止まっても、バックエンドは終了しない', { skip: !POSIX && 'lock の場所が違う' }, async () => {
+test('B5. 起動待機の画面が裏に回ってから問い合わせが止まっても、バックエンドは終了しない', async () => {
   const child = await startBackend();
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await openLoadingScreen(context);
@@ -306,7 +251,7 @@ test('B5. 起動待機の画面が裏に回ってから問い合わせが止ま�
   await context.close();
 });
 
-test('B6. 対照: 表示中の起動待機の画面から応答が途絶えたら、保険としてバックエンドは終了する', { skip: !POSIX && 'lock の場所が違う' }, async () => {
+test('B6. 対照: 表示中の起動待機の画面から応答が途絶えたら、保険としてバックエンドは終了する', async () => {
   const child = await startBackend();
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await openLoadingScreen(context);
@@ -317,7 +262,6 @@ test('B6. 対照: 表示中の起動待機の画面から応答が途絶えた�
 
 test('B7. 自己ベストと制限時間が保存先に残り、ブラウザーの保存領域が空でも戻る', async () => {
   const child = await startBackend();
-  const saved = path.join(tmp, 'local', 'data', 'saved.json');
   const first = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   // 前の版（localStorage だけ）で遊んでいた状態
   await first.addInitScript(() => {
@@ -328,7 +272,7 @@ test('B7. 自己ベストと制限時間が保存先に残り、ブラウザー�
   });
   const a = await openPage(first);
   await a.page.waitForTimeout(500);
-  assert.deepEqual(JSON.parse(fs.readFileSync(saved, 'utf8')).values, {
+  assert.deepEqual(bench.saved(), {
     'dodge-chaos.best-score.v1': '4321',
     'dodge-chaos.maze-best.v1.5m': '777',
     'dodge-chaos.line-settings.v1': '{"timeLimit":5}'

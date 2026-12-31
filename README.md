@@ -14,7 +14,7 @@
 
 - ゲーム本体は HTML / CSS / JavaScript のみ（外部ライブラリ・フレームワーク不要）
 - 描画は HTML Canvas、アニメーションは `requestAnimationFrame`
-- 社内PC向けに、Python の標準ライブラリだけで動く起動・停止の仕組み付き（`Start.vbs`）
+- 社内PC向けに、EXE 1つ（Rust）で動く。窓でもブラウザーでも遊べて、追加のインストールは不要
 - GitHub Pages や `index.html` の直接表示でも、そのまま遊べます
 - 自己ベストはブラウザの `localStorage` に保存（`Start.vbs` から起動したときは `%LOCALAPPDATA%\DodgeChaos\data\saved.json` にも保存）
 
@@ -46,8 +46,8 @@
 | 時間切れ | GAME START 以外は制限時間（1〜5分、既定 3分）が来たら TIME UP で終了 |
 | 全コース突破 | SHOCK MAZE で3コースすべて抜けたら ALL CLEAR で終了 |
 | 途中で終了 | Esc キー（または右上の「一時停止」）→「終了して結果を見る」。結果画面に FINISH と出る |
-| アプリを終了 | `Start.vbs` から起動したときだけ、タイトル画面に「アプリを終了」ボタンが出る（Python も止まる） |
-| タブを閉じる | `Start.vbs` から起動したときは、約8秒後に Python も自動で終了する |
+| アプリを終了 | `Start.vbs` から起動したときだけ、タイトル画面に「アプリを終了」ボタンが出る（EXE も止まる） |
+| タブを閉じる | `Start.vbs` から起動したときは、約8秒後に EXE も自動で終了する |
 
 ブラウザーのタブを別のタブに切り替えたときも、自動で一時停止します。
 
@@ -178,21 +178,23 @@
 画面が大きい場合はコイルの大きさ・速度・出現数を少しだけ補正します。
 
 数値は `app/static/js/config.js` にまとめてあり、ここを変更すればバランスを調整できます
-（PACKING LINE の工程の位置・作業時間・難易度は同じファイルの `line` の節、SHOCK MAZE は `maze`、FORKLIFT は `forklift` の節）。
+（EXE には埋め込んであるので、変えたら EXE を作り直します。PACKING LINE の工程の位置・作業時間・難易度は同じファイルの `line` の節、SHOCK MAZE は `maze`、FORKLIFT は `forklift` の節）。
 
 ## 起動方法
 
 ### 社内PC（Windows）で使う場合 — おすすめ
 
-Python 3.9 以上が入っていれば、追加のインストールは不要です（`pip install` もしません）。
+`DodgeChaos.exe` と起動用のファイルを同じフォルダーに置くだけです。Python も追加の部品も要りません。
 
 | ファイル | 使う場面 |
 | --- | --- |
 | `Start.vbs` | **通常の起動。ダブルクリックするとブラウザーにゲームが開きます** |
+| `DodgeChaos.exe` | デスクトップ版。ブラウザーを使わず、専用の窓で開きます |
 | `start.bat` | 起動しないときの診断。原因がコンソールに表示されます |
 | `stop.bat` | 明示的に停止する（このアプリだけを止めます） |
 
-- ブラウザーのゲーム画面を閉じると、約8秒後にバックエンド（Python）も自動で終了します。
+- ブラウザーのゲーム画面を閉じると、約8秒後にEXE も自動で終了します。
+- デスクトップ版とブラウザ版は、同時には動きません（1台で1つ）。
 - 2回起動しても多重起動せず、すでに開いているゲームにつながります。
 - ログや一時ファイルはアプリのフォルダーではなく `%LOCALAPPDATA%\DodgeChaos` に置きます。
   アプリのフォルダーを共有フォルダーに置いても、利用者どうしでぶつかりません。
@@ -211,7 +213,10 @@ Python 3.9 以上が入っていれば、追加のインストールは不要で
   - キー: `dodge-chaos.best-score.v1`（値は整数の文字列）
 - 同じブラウザで再度開くと、保存された自己ベストがタイトル画面とプレイ中の HUD に表示されます。
 - 保存データがない場合、壊れている場合、プライベートモードなどで `localStorage` が使えない場合でも、ゲームは通常どおり動作します（その場合、自己ベストはページを開いている間だけ保持されます）。
-- 自己ベストを消したい場合は、ブラウザの開発者ツールで上記キーを削除するか、サイトデータを削除してください。
+- EXE から遊ぶときは `%LOCALAPPDATA%\DodgeChaos\data\saved.json` にも保存します。ブラウザ版はポートの番号が起動ごとに変わり、
+  `localStorage` が毎回空になるため、こちらが本体です。開くたびに両方を突き合わせ、大きいほうを残します。
+- 1.8.2 までの自己ベストの引き継ぎ方は [docs/運用手順.md](docs/運用手順.md) の「更新」を見てください。
+- 自己ベストを消したい場合は、上のファイルを削除し、ブラウザのサイトデータも削除してください。
 - サーバーへの送信やオンラインランキングはありません。
 
 ## GitHub Pages での公開方法
@@ -227,7 +232,7 @@ Python 3.9 以上が入っていれば、追加のインストールは不要で
      `https://vivio-hellon.github.io/run-run-panic/`
 
 公開URLを開くと、リポジトリ直下の `index.html` からゲーム画面（`app/templates/index.html`）へ移ります。
-Python のファイルも一緒に配信されますが、Pages 上では使われません（実行もされません）。
+Rust のファイルも一緒に配信されますが、Pages 上では使われません。
 ルートにある `.nojekyll` は、GitHub Pages の Jekyll 処理を行わずにファイルをそのまま配信するためのものです。
 
 ## ファイル構成
@@ -236,32 +241,29 @@ Python のファイルも一緒に配信されますが、Pages 上では使わ�
 （実行中に変化する）を分けています。
 
 ```
-<アプリのフォルダー>
-├─ Start.vbs              通常の起動（CP932 / CRLF で保存）
-├─ start.bat              診断起動（CP932 / CRLF）
-├─ stop.bat               停止（CP932 / CRLF）
-├─ start_app.py           Python 側の起動開始点（環境確認 → 多重起動の判定 → サーバー → ブラウザー）
-├─ launch_guard.py        多重起動の防止・既存インスタンスの判定・版の入れ替え
-├─ server.py              Web サーバーの起動だけ（標準ライブラリの http.server）
-├─ process_manager.py     安全な停止（正常終了の要求 → 照合してから PID で停止）
+<配るフォルダー>（Actions の成果物 DodgeChaos-windows）
+├─ DodgeChaos.exe         本体（画面のファイルも入っている）
+├─ Start.vbs              通常の起動（ブラウザ版。CP932 / CRLF で保存）
+├─ start.bat / stop.bat   診断起動 / 停止
+├─ launcher_check.bat / launcher_stop.bat   ランチャー用の入口（連携契約 v1）
+└─ config/app.json        監視・保持期間の設定（無くても動く）
+
+<リポジトリ>（上に加えて）
+├─ core/                  中身（Rust）。窓に依存しない
+│  ├─ src/router.rs       画面と API の応答
+│  ├─ src/web.rs          ブラウザ版の待ち受け（Axum・127.0.0.1 のポート0）
+│  ├─ src/control.rs      通知・状態・停止（連携契約 v1）
+│  ├─ src/saved.rs        自己ベストと制限時間の保存
+│  ├─ src/idle.rs         画面が無くなったら終わる
+│  ├─ src/instance.rs legacy.rs process.rs   多重起動の防止・前の版の停止・プロセスの確認
+│  ├─ src/config.rs local_area.rs logging.rs start.rs http.rs pyjson.rs
+│  └─ tests/              見本との比較・起動用ファイルの確認
+├─ src-tauri/             EXE（窓は Tauri）
+├─ contract/              連携契約の確認スクリプト
 ├─ loading.html           起動待機画面
 ├─ index.html             GitHub Pages / 直接表示の入口（ゲーム画面へ移る）
-├─ requirements.txt       追加パッケージなし（標準ライブラリだけで動く）
-├─ README.md
-├─ config/
-│  └─ app.json            アプリごとの値（ID・表示名・ポート・監視レベル・保持期間）
-├─ foundation/            共通基盤（アプリ固有の名前を入れない。別のアプリへ流用できる）
-│  ├─ app_config.py       設定の読み取りと検査
-│  ├─ local_area.py       ユーザー別ローカル領域
-│  ├─ bootstrap.py        Python キャッシュをローカル領域へ向ける
-│  ├─ logging_setup.py    ログの初期化と整理
-│  ├─ idle_watch.py       画面が無くなったら止める（監視レベル1）
-│  └─ web.py              Web の土台と共通API（/api/health・/api/alive・/api/shutdown）
-├─ app/                   このアプリ固有のもの
-│  ├─ __init__.py         画面の登録と準備
-│  ├─ routes/pages.py     ゲーム画面の配信（起動ごとの鍵を埋め込む）
-│  ├─ templates/
-│  │  └─ index.html       ゲーム画面（タイトル / HUD / ゲームオーバー）
+├─ app/
+│  ├─ templates/index.html   ゲーム画面（タイトル / HUD / ゲームオーバー）
 │  └─ static/
 │     ├─ css/style.css    ネオン調のデザイン
 │     ├─ images/favicon.svg
@@ -282,45 +284,21 @@ Python のファイルも一緒に配信されますが、Pages 上では使わ�
 │        ├─ forklift-renderer.js FORKLIFT の描画（床・棚・出荷口・車体・緑の輪・メーター）
 │        ├─ game.js           ゲーム本体（モード・状態管理・更新・当たり判定・スコア）
 │        ├─ main.js           起動処理・イベントの接続
+│        ├─ saved-values.js   自己ベストをサーバーの保存先と突き合わせる
 │        └─ backend-link.js   バックエンドとの接続監視（心拍・閉じた合図・切断の帯）
-├─ docs/
-│  ├─ 運用手順.md          配置・起動・終了・困ったとき・設定
-│  └─ images/screenshot.jpg
+├─ docs/                  運用手順・Rust移行台帳・連携契約 v1
 └─ tests/
-   ├─ python/             起動基盤のテスト（Python 標準の unittest）
-   └─ js/
-      ├─ unit/            ゲームのロジックのテスト（Node.js 標準のテストランナー）
-      └─ e2e/             実ブラウザーでの動作確認（Playwright）
+   ├─ golden/             前の版（Python）の答えを固めた見本
+   └─ js/unit, js/e2e     ゲームのロジック / 実ブラウザーと EXE の動作確認
 
 %LOCALAPPDATA%\DodgeChaos     利用者ごとのローカル領域（実行中に変化するもの）
-├─ runtime   起動中のプロセスID・ポート・URL（停止すると消える）
+├─ data      自己ベストと制限時間（saved.json）。消さない
+├─ runtime   起動中の状態（停止すると消える）
 ├─ logs      記録（YYYYMMDD.log、14日で整理）
-├─ pycache   Python のキャッシュ
-├─ cache     再取得できる高速化用データ
+├─ cache     再取得できるデータ（窓の表示部品の作業用）
 ├─ work      一時ファイル（24時間で整理）
 └─ backup    利用者ごとのバックアップ（自動では消さない）
 ```
-
-推奨構成のうち、次のものは置いていません（必要になった時点で追加します）。
-- `app/services`・`app/repositories`・`app/models` … ゲームの処理はブラウザーの JavaScript で完結しており、
-  サーバー側に業務の処理やデータ保存が無いため
-- `data`・`assets` … 初期マスタや帳票テンプレートなど、処理の材料にあたるものが無いため
-
-### 監視レベル
-
-このアプリは **監視レベル1（通常の操作アプリ）** です。ブラウザーを閉じた後に処理を続ける必要が無いので、
-画面が無くなったらバックエンドも終了します。備えている仕組みは次のとおりです。
-
-| 仕組み | 実装 |
-| --- | --- |
-| 起動待機表示 | `loading.html`（準備ができるまで「/」で返し、準備後にゲーム画面へ切り替え） |
-| 起動確認API | `GET /api/health`（`app_id` を返し、別のアプリとの取り違えを防ぐ） |
-| 多重起動防止 | `launch_guard.py`（記録ファイルを排他的に作成。起動確認の応答か、PID の照合（コマンドライン、または実行ファイルと起動時刻）が合うときだけ起動中と判断。PC の再起動で PID が別のプログラムに使い回されたとき・記録が壊れたときは片付けて起動。前回のツールが残って5秒応答しなければ終わらせて起動し直す） |
-| ログ | `foundation/logging_setup.py`（`%LOCALAPPDATA%\DodgeChaos\logs`） |
-| 安全な停止 | `process_manager.py` / `stop.bat`（正常終了の要求 → 照合してから PID。名前では止めない。プロセスが消えたのを確かめてから「終了」と表示） |
-| 止まらないことの防止 | `start_app.py`（終了を頼まれて約10秒で終われなければ自分で終了。起動失敗の画面も心拍を送り、閉じれば終了） |
-| 接続監視 | `backend-link.js`（心拍・閉じた合図・切断時の帯）と `foundation/idle_watch.py`（自動終了） |
-| 誤って止めない | 閉じた合図なら約8秒で終了。心拍が途絶えただけなら10分待つ。スリープ明け（monotonic と時刻の両方で見分ける）は心拍を最大5分待つ。裏に回ったタブ（起動待機の画面も）は数えない |
 
 ゲーム処理（`game.js` など）は DOM に依存しないため、Node.js 上で単体テストできます。
 ブラウザーでは `window.DodgeChaos.game` からゲームの状態を参照できます（動作確認・デバッグ用）。
@@ -330,21 +308,24 @@ Python のファイルも一緒に配信されますが、Pages 上では使わ�
 ゲームを遊ぶだけならテスト環境は不要です。開発時の確認用です。
 
 ```bash
-# 起動基盤のテスト（Python 3.9 以上。追加インストール不要）
-python -B -m unittest discover -s tests/python
+# 中身のテスト（前の版の見本との比較を含む）
+cargo test -p dodge-core
 
-# ゲームのロジックのテスト（Node.js 22 以上。追加インストール不要）
+# ゲームのロジックのテスト（Node.js 22 以上）
 npm test
 
-# 実ブラウザーでの動作確認（初回のみ Playwright とブラウザーを取得）
+# EXE を作る（target/release/DodgeChaos.exe）
+cargo build --release -p dodge-chaos
+
+# 実ブラウザーと EXE の動作確認（初回のみ Playwright とブラウザーを取得）
 npm install
 npx playwright install chromium
 npm run test:e2e
 ```
 
-- Python のテストは、ローカル領域と設定を一時フォルダーに切り替えて動かすので、本番の `%LOCALAPPDATA%` は汚しません。
-- 実ブラウザーのテストは、GitHub Pages と同じサブパス（`/dodge-chaos/`）配下、`index.html` の直接表示（`file://`）、
-  Python のバックエンドから配信した状態の3通りで確認します。スクリーンショットは `test-results/e2e/` に保存されます。
+- EXE のテストは、ローカル領域と設定を一時フォルダーに切り替えて動かすので、本番の `%LOCALAPPDATA%` は汚しません。
+- Windows の GitHub Actions（`.github/workflows/windows.yml`）では、窓の操作・連携契約の確認・前の版からの引き継ぎ・
+  Python の無い状態での起動も確かめます。
 
 ## 初回版で実装していない機能
 

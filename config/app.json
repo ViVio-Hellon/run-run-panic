@@ -1,24 +1,15 @@
 {
   "app_id": "dodge-chaos",
   "display_name": "DODGE CHAOS",
-  "version": "1.9.0",
   "monitor_level": 1,
   "local_dir_name": "DodgeChaos",
-
-  "server": {
-    "host": "127.0.0.1",
-    "port": 8765,
-    "port_retry": 3
-  },
-
   "monitoring": {
     "heartbeat_seconds": 15,
-    "idle_exit_seconds": 600,
+    "idle_exit_seconds": 180,
     "close_grace_seconds": 8,
     "sleep_gap_seconds": 30,
     "resume_grace_seconds": 300
   },
-
   "retention": {
     "log_keep_days": 14,
     "work_keep_hours": 24

@@ -1,0 +1,111 @@
+# Windows で EXE を作って確かめる。
+#   test    中身の試験（見本との比較・起動用ファイル）、EXE の作成、画面の操作（窓とブラウザー）、
+#           前の版（Python 1.8.2 → 1.9.0）からの自己ベストの引き継ぎ
+#   nopython  Python の無い状態で、連携契約 v1 の確認・起動用の bat / vbs
+# 成果物 DodgeChaos-windows が、配る形（EXE・入口・設定・文書）。
+name: windows
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["docs/**", "README.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 前の版を履歴から取り出す
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Rust tests (goldens, launch files)
+        run: cargo test -p dodge-core
+      - name: Build exe
+        run: cargo build --release -p dodge-chaos
+      - name: Exe needs no Visual C++ runtime
+        shell: bash
+        run: "! grep -qi 'vcruntime140\\|msvcp140' target/release/DodgeChaos.exe"
+      # run: の中は英数字だけ（一時スクリプトに BOM が無く、日本語が化ける）
+      - name: Arrange files to hand out
+        shell: bash
+        run: |
+          mkdir -p dist/config dist/docs
+          cp target/release/DodgeChaos.exe Start.vbs *.bat README.md dist/
+          cp config/app.json dist/config/
+          cp docs/*.md dist/docs/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DodgeChaos-windows
+          path: dist
+      - name: Install Playwright
+        run: |
+          npm install
+          npx playwright install chromium
+      - name: Game logic tests
+        run: npm test
+      - name: Desktop window
+        run: node --test tests/js/e2e/desktop.test.js
+      - name: Browser and launcher
+        if: ${{ !cancelled() }}
+        run: node --test --test-concurrency=1 tests/js/e2e/launcher.test.js tests/js/e2e/backend.test.js
+      - name: Carry over best scores from the Python versions
+        if: ${{ !cancelled() }}
+        env:
+          MIGRATION_REQUIRED: "1"
+        run: node --test tests/js/e2e/migrate.test.js
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: test-results
+
+  nopython:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      APP_QUIET: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DodgeChaos-windows
+          path: dist
+      - name: Take Python away
+        shell: powershell
+        run: |
+          foreach ($i in 1..20) {
+            $found = @(Get-Command python, python3, pythonw, py -ErrorAction SilentlyContinue)
+            if ($found.Count -eq 0) { break }
+            $dirs = @($found | ForEach-Object { Split-Path $_.Source } | Select-Object -Unique)
+            foreach ($c in $found) { if ($c.Name -like 'py*.exe' -and $c.Source -like "$env:windir*") { Remove-Item -Force $c.Source } }
+            $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and ($dirs -notcontains $_.TrimEnd('\') -or $_ -like "$env:windir*") }) -join ';'
+          }
+          if (Get-Command python, python3, pythonw, py -ErrorAction SilentlyContinue) { throw 'python is still there' }
+          # later steps get this PATH as a whole
+          "CLEAN_PATH=$env:PATH" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Entries (bat, vbs) work
+        shell: powershell
+        run: |
+          $env:PATH = $env:CLEAN_PATH
+          powershell -NoProfile -ExecutionPolicy Bypass -File contract/entry_check.ps1 -Dir dist
+          exit $LASTEXITCODE
+      - name: Launcher contract v1
+        shell: powershell
+        run: |
+          $env:PATH = $env:CLEAN_PATH
+          powershell -NoProfile -ExecutionPolicy Bypass -File contract/contract_check.ps1 -Exe dist/DodgeChaos.exe -AppId dodge-chaos -Strict
+          exit $LASTEXITCODE

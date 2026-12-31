@@ -113,7 +113,6 @@
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json', 'X-App-Token': token },
-      keepalive: true,
       body: JSON.stringify({ values: inflight })
     }).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);

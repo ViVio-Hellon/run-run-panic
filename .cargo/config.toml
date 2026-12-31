@@ -1,0 +1,3 @@
+# ラインPC に Visual C++ の再頒布パッケージを求めない（CRT を EXE に入れる）
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

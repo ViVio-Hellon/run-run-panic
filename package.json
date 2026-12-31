@@ -1,12 +1,12 @@
 {
   "name": "dodge-chaos",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "private": true,
   "description": "マウスで操作する見下ろし型サバイバルゲーム（HTML Canvas / JavaScript）",
   "scripts": {
     "test": "node --test \"tests/js/unit/*.test.js\"",
-    "test:python": "python -B -m unittest discover -s tests/python",
-    "test:all": "npm test && npm run test:python && npm run test:e2e",
+    "test:rust": "cargo test -p dodge-core",
+    "test:all": "npm test && npm run test:rust && npm run test:e2e",
     "test:e2e": "node --test --test-concurrency=1 \"tests/js/e2e/*.test.js\""
   },
   "engines": {
