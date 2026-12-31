@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { chromium } = require('playwright');
-const { Bench, ROOT, exitedWithin, health: healthOf } = require('./_exe');
+const { Bench, ROOT, exitedWithin, health: healthOf, open } = require('./_exe');
 
 const SHOTS = path.join(ROOT, 'test-results', 'e2e');
 
@@ -39,7 +39,7 @@ async function openPage(context) {
       problems.push(`console.error: ${msg.text()}`);
     }
   });
-  await page.goto(url);
+  await open(page, url);
   await page.waitForFunction(() => window.DodgeChaos && window.DodgeChaos.game && window.DodgeChaos.backendLink);
   return { page, problems };
 }
@@ -50,6 +50,8 @@ test.before(async () => {
   bench = new Bench({ heartbeat_seconds: 1, idle_exit_seconds: 6, close_grace_seconds: 1.5, sleep_gap_seconds: 2, resume_grace_seconds: 15 });
   browser = await chromium.launch();
 });
+
+test.afterEach(() => bench.stopAll());
 
 test.after(async () => {
   if (browser) await browser.close();
@@ -229,7 +231,7 @@ async function openLoadingScreen(context) {
   await page.route('**/api/health', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ready: false, stage: '準備しています', heartbeat_seconds: 1 }) })
   );
-  await page.goto(`${url}__loading`);
+  await open(page, `${url}__loading`);
   await page.waitForTimeout(1500); // 心拍が届いて、画面として数えられる
   return page;
 }

@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { chromium } = require('playwright');
-const { Bench, ROOT, exitedWithin, health, until } = require('./_exe');
+const { Bench, ROOT, exitedWithin, health, until, open } = require('./_exe');
 
 const V182 = '1614f12';
 const V190 = 'cee09e4';
@@ -58,7 +58,7 @@ test('M1. 1.8.2 の自己ベストが、1.9.0 を経て、ポートの変わる 
     // 1.8.2: ブラウザーの保存領域だけに残っている
     const first = await old(V182);
     const a = await profile.newPage();
-    await a.goto(first.url);
+    await open(a, first.url);
     await a.evaluate((r) => Object.entries(r).forEach(([k, v]) => localStorage.setItem(k, v)), RECORDS);
     await a.close();
     assert.equal(bench.saved(), null);
@@ -68,7 +68,7 @@ test('M1. 1.8.2 の自己ベストが、1.9.0 を経て、ポートの変わる 
     const bridge = await old(V190);
     assert.equal(bridge.url, first.url);
     const b = await profile.newPage();
-    await b.goto(bridge.url);
+    await open(b, bridge.url);
     const saved = await until('保存先への写し', () => bench.saved());
     assert.deepEqual(saved, RECORDS);
     const file = path.join(bench.local, 'data', 'saved.json');
@@ -80,7 +80,7 @@ test('M1. 1.8.2 の自己ベストが、1.9.0 を経て、ポートの変わる 
     assert.notEqual(now.url, bridge.url);
     assert.equal((await health(now.url)).app_id, 'dodge-chaos');
     const c = await profile.newPage();
-    await c.goto(now.url);
+    await open(c, now.url);
     await c.waitForFunction(() => window.DodgeChaos && window.DodgeChaos.game);
     const best = await c.evaluate(() => {
       const g = window.DodgeChaos.game;

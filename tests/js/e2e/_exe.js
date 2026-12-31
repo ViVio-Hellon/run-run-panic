@@ -79,9 +79,15 @@ class Bench {
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).values : null;
   }
 
-  async close() {
+  // 動いているものを終わらせる（1件の失敗が、次の試験を巻き添えにしないように）
+  async stopAll() {
     for (const c of this.children) if (c.exitCode === null && c.signalCode === null) c.kill();
     await Promise.all(this.children.map((c) => c.exited));
+    this.children = [];
+  }
+
+  async close() {
+    await this.stopAll();
     // 窓の部品（WebView2）は EXE より少し遅れて終わり、その間もファイルを書く。
     // 一覧から取り直して消す。消せないままなら、部品が残っているので失敗にする
     for (const end = Date.now() + 20000; ; await sleep(300)) {
@@ -114,4 +120,18 @@ async function until(what, check, ms = 15000) {
   }
 }
 
-module.exports = { Bench, EXE, ROOT, exitedWithin, health, sleep, until };
+// ページを開く。Windows の PC 側の通信の空きが足りないとき（ERR_NO_BUFFER_SPACE。相手には届いていない）だけ、
+// 開き直す。ほかの失敗はそのまま失敗にする
+async function open(page, url) {
+  for (let left = 3; ; left--) {
+    try {
+      return await page.goto(url);
+    } catch (e) {
+      if (!left || !/ERR_NO_BUFFER_SPACE/.test(e.message)) throw e;
+      console.log(`# 開き直します: ${e.message.split('\n')[0]}`);
+      await sleep(2000);
+    }
+  }
+}
+
+module.exports = { open, Bench, EXE, ROOT, exitedWithin, health, sleep, until };
