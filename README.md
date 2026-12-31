@@ -16,7 +16,7 @@
 - 描画は HTML Canvas、アニメーションは `requestAnimationFrame`
 - 社内PC向けに、Python の標準ライブラリだけで動く起動・停止の仕組み付き（`Start.vbs`）
 - GitHub Pages や `index.html` の直接表示でも、そのまま遊べます
-- 自己ベストはブラウザの `localStorage` に保存
+- 自己ベストはブラウザの `localStorage` に保存（`Start.vbs` から起動したときは `%LOCALAPPDATA%\DodgeChaos\data\saved.json` にも保存）
 
 ## 遊び方・操作方法
 

@@ -1,0 +1,1968 @@
+[
+ {
+  "state": "loading",
+  "method": "GET",
+  "path": "/",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "html_sha256": "a2e69a81d5db70d2c74fd70acc85f0b403b1b7938b3370ea2106ceca59087a79"
+  }
+ },
+ {
+  "state": "loading",
+  "method": "HEAD",
+  "path": "/",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": ""
+  }
+ },
+ {
+  "state": "loading",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": false, \"stage\": \"起動しています\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "loading",
+  "method": "GET",
+  "path": "/static/css/style.css",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/css; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "98ae7f9f7e6b1a710606fbbd8ef31c0b8daf7ee06629eb788d770de6d18340a4",
+   "length": 17002
+  }
+ },
+ {
+  "state": "loading",
+  "method": "GET",
+  "path": "/none",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "html_sha256": "e5f3ddc399f8de7532d62dc870b6065cd3984e27ac466d9cafcc3719a604c4bf"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/favicon.ico",
+  "expect": {
+   "status": 204,
+   "headers": {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": ""
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/none",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/none",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"見つかりません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/alive",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"見つかりません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/main.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "8b1a5a055c13abe41302638688273c4cc202b69695f730807dd86831b9f65649",
+   "length": 5207
+  }
+ },
+ {
+  "state": "ready",
+  "method": "HEAD",
+  "path": "/",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": ""
+  }
+ },
+ {
+  "state": "ready",
+  "method": "HEAD",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": ""
+  }
+ },
+ {
+  "state": "ready",
+  "method": "HEAD",
+  "path": "/favicon.ico",
+  "expect": {
+   "status": 204,
+   "headers": {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": ""
+  }
+ },
+ {
+  "state": "ready",
+  "method": "HEAD",
+  "path": "/none",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": ""
+  }
+ },
+ {
+  "state": "ready",
+  "method": "HEAD",
+  "path": "/api/none",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": ""
+  }
+ },
+ {
+  "state": "ready",
+  "method": "HEAD",
+  "path": "/api/alive",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": ""
+  }
+ },
+ {
+  "state": "ready",
+  "method": "HEAD",
+  "path": "/static/js/main.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": ""
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/health",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"見つかりません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/favicon.ico",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/none",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/none",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"見つかりません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"鍵が違います\", \"reload\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/static/js/main.js",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/css/style.css",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/css; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "98ae7f9f7e6b1a710606fbbd8ef31c0b8daf7ee06629eb788d770de6d18340a4",
+   "length": 17002
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/images/favicon.svg",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "image/svg+xml",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "60d70c40023203dd304b7f231a9783f4fae46371ef068de8f7243b8c56393dba",
+   "length": 845
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/assault.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "25baa98d50602dae2853f052544b8faa8ca61e69f059e1d21261f554789eb338",
+   "length": 10071
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/backend-link.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "96032c51aca9b5532e66e238976b7bb2ec955021092fc54e2fc49a86b051da48",
+   "length": 7647
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/coil-renderer.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "4bccc30397d622475c570720b3c4a36462365cf2ec1999e5a17ef54625a27648",
+   "length": 14062
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/config.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "60db5411f2cc1acc0995da4882d3cd58164940938f6d885c47b084ad94da3075",
+   "length": 19486
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/difficulty.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "19b9686927500cc02fb2f366f7f37330227c294a18c0343f4bcf9c60bc90b0dd",
+   "length": 2353
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/forklift-mode.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "eafdaddbe9b0a11460ef4be090128a994e85a363846b4a404d534f3c24c0cb1d",
+   "length": 25692
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/forklift-renderer.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "a5ff2342f5cd18f1cd48f507052ab00d450cb53937c263a36d606e53e62524cd",
+   "length": 18214
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/game.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "cd3c4bf5b04a096734d82bcc81c6e81f8dc6cf7646912e675dca62413a6ec006",
+   "length": 23255
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/line-mode.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "5d6ff6c2acd3a33d28521f37704e3d61e38e1646feef4d73b0fe742757f874be",
+   "length": 18189
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/line-renderer.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "2f048f5e48ec74404f37ab3f763094330c2d4c1807a96975e10d44e3be2d1987",
+   "length": 13148
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/main.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "8b1a5a055c13abe41302638688273c4cc202b69695f730807dd86831b9f65649",
+   "length": 5207
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/maze-mode.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "32c311b45637200aa159696c052fd04961089f7c64342d10a93b74e12693fc49",
+   "length": 18879
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/maze-renderer.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "228ab2e1e3c61ac7ed6e18eb96ec7b75d47cd9efae5f095c1d644d3a3feabe0b",
+   "length": 6689
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/renderer.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "4643dffe40208ddd23ff26ac12a998012fda51347141d69655172e351518965b",
+   "length": 15066
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/saved-values.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "567ec3290fa1fc11ec25c3f41b55d674d79949485ba136198b22fac07ee2c813",
+   "length": 5818
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/spawner.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "9debf43e76620b142a230513b1fccacab637a7c46cc5b98f222d98d3becba366",
+   "length": 4320
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/storage.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "9d0b9dc69dc453c1f7d9b9bc2f6d10ebb7add23e740fca00cd145bc3dd58744c",
+   "length": 2841
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/ui.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "e6b973cf3c1ec5995480093907572c82c3c7ff62a40d2c4edc1c497510e0a260",
+   "length": 13754
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/utils.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "fe46fc3f7924c403ef3d1279b47e7bafd758c7ca667abd0acbacd3cec80f5a71",
+   "length": 3059
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/none.js",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/../templates/index.html",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない場所です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/../css/style.css",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/css; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "98ae7f9f7e6b1a710606fbbd8ef31c0b8daf7ee06629eb788d770de6d18340a4",
+   "length": 17002
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/%2e%2e/templates/index.html",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない場所です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static//js/main.js",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない場所です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/./main.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "8b1a5a055c13abe41302638688273c4cc202b69695f730807dd86831b9f65649",
+   "length": 5207
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/%6dain.js",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "8b1a5a055c13abe41302638688273c4cc202b69695f730807dd86831b9f65649",
+   "length": 5207
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/../../config/app.json",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない場所です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/?q=1",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "html_sha256": "e5f3ddc399f8de7532d62dc870b6065cd3984e27ac466d9cafcc3719a604c4bf"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health?x=1",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/saved",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"見つかりません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/shutdown",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"見つかりません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/index.html",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/static/js/main.js?v=1",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "sha256": "8b1a5a055c13abe41302638688273c4cc202b69695f730807dd86831b9f65649",
+   "length": 5207
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/loading.html",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "text/plain; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "見つかりません"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/",
+  "expect": {
+   "status": 404,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"見つかりません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/",
+  "host": "localhost:<PORT>",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "html_sha256": "e5f3ddc399f8de7532d62dc870b6065cd3984e27ac466d9cafcc3719a604c4bf"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/",
+  "host": "LOCALHOST:<PORT>",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "html_sha256": "e5f3ddc399f8de7532d62dc870b6065cd3984e27ac466d9cafcc3719a604c4bf"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/",
+  "host": "example.com",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない宛先です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "host": "example.com",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない宛先です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/",
+  "host": "127.0.0.1",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない宛先です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "host": "127.0.0.1",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない宛先です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/",
+  "host": "127.0.0.1:1",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない宛先です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "host": "127.0.0.1:1",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない宛先です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/",
+  "host": "example.com:<PORT>",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない宛先です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "host": "example.com:<PORT>",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"許可されていない宛先です\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json",
+   "Origin": "http://example.com"
+  },
+  "body": "{\"screen\": \"a\"}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"別のサイトからの要求は受け付けません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "headers": {
+   "Origin": "http://example.com"
+  },
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json",
+   "Origin": "null"
+  },
+  "body": "{\"screen\": \"a\"}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"別のサイトからの要求は受け付けません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "headers": {
+   "Origin": "null"
+  },
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json",
+   "Origin": "http://127.0.0.1:<PORT>"
+  },
+  "body": "{\"screen\": \"a\"}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"ok\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "headers": {
+   "Origin": "http://127.0.0.1:<PORT>"
+  },
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 1, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json",
+   "Origin": "http://localhost:<PORT>"
+  },
+  "body": "{\"screen\": \"a\"}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"ok\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "headers": {
+   "Origin": "http://localhost:<PORT>"
+  },
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 1, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json",
+   "Origin": "https://127.0.0.1:<PORT>"
+  },
+  "body": "{\"screen\": \"a\"}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"別のサイトからの要求は受け付けません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "headers": {
+   "Origin": "https://127.0.0.1:<PORT>"
+  },
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "body": "",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"鍵が違います\", \"reload\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "body": "{}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"鍵が違います\", \"reload\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "body": "[]",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"鍵が違います\", \"reload\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "body": "x",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"鍵が違います\", \"reload\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "body": "{\"token\": \"wrong\"}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"鍵が違います\", \"reload\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 0, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "body": "{\"token\": \"<TOKEN>\"}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"ok\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 1, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "body": "{\"token\": \"<TOKEN>\", \"leaving\": true}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"ok\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 1, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "body": "{\"token\": \"<TOKEN>\", \"visible\": false, \"screen\": \"b\"}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"ok\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 2, \"running\": []}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "headers": {
+   "X-App-Token": "wrong"
+  },
+  "body": "{\"token\": \"<TOKEN>\"}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"鍵が違います\", \"reload\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/shutdown",
+  "body": "{}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"鍵が違います\"}"
+  }
+ },
+ {
+  "state": "busy",
+  "method": "POST",
+  "path": "/api/shutdown",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{}",
+  "expect": {
+   "status": 409,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"stopped\": false, \"running\": [\"作業\"]}"
+  }
+ },
+ {
+  "state": "busy",
+  "method": "GET",
+  "path": "/api/health",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"app_id\": \"dodge-chaos\", \"display_name\": \"DODGE CHAOS\", \"version\": \"<VERSION>\", \"monitor_level\": 1, \"app_root\": \"<APP_ROOT>\", \"pid\": <PID>, \"port\": <PORT>, \"ready\": true, \"stage\": \"準備完了\", \"startup_error\": \"\", \"log_dir\": \"<LOG_DIR>\", \"uptime_sec\": <UPTIME>, \"heartbeat_seconds\": 15.0, \"screens\": 2, \"running\": [\"作業\"]}"
+  }
+ },
+ {
+  "state": "busy",
+  "method": "POST",
+  "path": "/api/shutdown",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"force\": true}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"stopped\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/shutdown",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"reason\": \"見本\"}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"stopped\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "body": "{\"values\": {}}",
+  "expect": {
+   "status": 403,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"鍵が違います\", \"reload\": true}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "",
+  "expect": {
+   "status": 400,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"values がありません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{}",
+  "expect": {
+   "status": 400,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"values がありません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"values\": []}",
+  "expect": {
+   "status": 400,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"values がありません\"}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"values\": {}}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"values\": {}}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"values\": {\"dodge-chaos.best-score.v1\": \"120\"}}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"values\": {\"dodge-chaos.best-score.v1\": \"120\"}}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"values\": {\"dodge-chaos.best-score.v1\": \"90\"}}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"values\": {\"dodge-chaos.best-score.v1\": \"120\"}}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"values\": {\"other\": \"1\", \"dodge-chaos.best-score.v1\": 5, \"dodge-chaos.line-best.v1.3m\": \"-1\"}}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"values\": {\"dodge-chaos.best-score.v1\": \"120\"}}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"values\": {\"dodge-chaos.line-settings.v1\": \"{\\\"timeLimit\\\":5}\", \"dodge-chaos.maze-best.v1.1m\": \"7\"}}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"values\": {\"dodge-chaos.best-score.v1\": \"120\", \"dodge-chaos.line-settings.v1\": \"{\\\"timeLimit\\\":5}\", \"dodge-chaos.maze-best.v1.1m\": \"7\"}}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/saved",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json"
+  },
+  "body": "{\"values\": {\"dodge-chaos.line-settings.v1\": \"<b>&'\\\"漢字\"}}",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"values\": {\"dodge-chaos.best-score.v1\": \"120\", \"dodge-chaos.line-settings.v1\": \"<b>&'\\\"漢字\", \"dodge-chaos.maze-best.v1.1m\": \"7\"}}"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "GET",
+  "path": "/",
+  "expect": {
+   "status": 200,
+   "headers": {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "html_sha256": "49e1e4249c573b4fd1cb7eaf1c0c83f2e2f3ed728923ecebf331a9527c80e842"
+  }
+ },
+ {
+  "state": "ready",
+  "method": "POST",
+  "path": "/api/alive",
+  "headers": {
+   "X-App-Token": "<TOKEN>",
+   "Content-Type": "application/json",
+   "Content-Length": "70000"
+  },
+  "expect": {
+   "status": 413,
+   "headers": {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer"
+   },
+   "body": "{\"error\": \"要求が大きすぎます\"}"
+  }
+ }
+]

@@ -8,6 +8,7 @@
 # 効かないので、リポジトリの中身がそのまま動く形にしておく。
 *.bat text eol=crlf
 *.vbs text eol=crlf
+*.ps1 -text
 
 *.jpg binary
 *.png binary

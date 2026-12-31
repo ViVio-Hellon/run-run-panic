@@ -7,10 +7,12 @@
     <meta name="description" content="マウスで操作する見下ろし型サバイバルゲーム。四方から迫る金属コイルを避けて生き残れ。梱包ライン・電流イライラ棒・フォークリフト運搬のモードもあります。" />
     <meta name="theme-color" content="#05060f" />
     <!--
-      バックエンド（start_app.py）から配信されたときだけ、サーバーが content に接続用の鍵を入れる。
+      サーバー（Start.vbs からの起動）から配信されたときだけ、サーバーが content に接続用の鍵を入れる。
       GitHub Pages や index.html の直接表示では空のままで、ゲームは単体で動く。
     -->
     <meta name="app-token" content="" />
+    <!-- サーバーの保存先にある自己ベストと設定（JSON）。同じく、配信されたときだけ入る -->
+    <meta name="app-saved" content="" />
     <link rel="icon" href="../static/images/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../static/css/style.css" />
   </head>
@@ -150,7 +152,7 @@
         </div>
       </section>
 
-      <!-- アプリを終了した後（Python のバックエンドから起動したときだけ） -->
+      <!-- アプリを終了した後（サーバーから開かれたときだけ） -->
       <section id="closed-screen" class="screen screen--closed" aria-labelledby="closed-title" hidden>
         <div class="panel">
           <h2 id="closed-title" class="pause-title">終了しました</h2>
@@ -227,6 +229,7 @@
     <script src="../static/js/config.js"></script>
     <script src="../static/js/utils.js"></script>
     <script src="../static/js/storage.js"></script>
+    <script src="../static/js/saved-values.js"></script>
     <script src="../static/js/difficulty.js"></script>
     <script src="../static/js/spawner.js"></script>
     <script src="../static/js/assault.js"></script>

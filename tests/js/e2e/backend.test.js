@@ -314,3 +314,37 @@ test('B6. 対照: 表示中の起動待機の画面から応答が途絶えた�
   assert.equal(await exitedWithin(child, 12000), true, '応答が途絶えても終了しない');
   await context.close();
 });
+
+test('B7. 自己ベストと制限時間が保存先に残り、ブラウザーの保存領域が空でも戻る', async () => {
+  const child = await startBackend();
+  const saved = path.join(tmp, 'local', 'data', 'saved.json');
+  const first = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  // 前の版（localStorage だけ）で遊んでいた状態
+  await first.addInitScript(() => {
+    if (localStorage.length) return;
+    localStorage.setItem('dodge-chaos.best-score.v1', '4321');
+    localStorage.setItem('dodge-chaos.maze-best.v1.5m', '777');
+    localStorage.setItem('dodge-chaos.line-settings.v1', '{"timeLimit":5}');
+  });
+  const a = await openPage(first);
+  await a.page.waitForTimeout(500);
+  assert.deepEqual(JSON.parse(fs.readFileSync(saved, 'utf8')).values, {
+    'dodge-chaos.best-score.v1': '4321',
+    'dodge-chaos.maze-best.v1.5m': '777',
+    'dodge-chaos.line-settings.v1': '{"timeLimit":5}'
+  });
+  // 保存領域が空のブラウザー（ポートの番号が変わったときと同じ）
+  const second = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const b = await openPage(second);
+  const seen = await b.page.evaluate(() => {
+    const g = window.DodgeChaos.game;
+    return [g.store.best, g.mazeStore.best];
+  });
+  assert.deepEqual(seen, [4321, 777]);
+  assert.deepEqual(a.problems.concat(b.problems), []);
+  await a.page.close();
+  await b.page.close();
+  assert.equal(await exitedWithin(child, 8000), true);
+  await first.close();
+  await second.close();
+});
