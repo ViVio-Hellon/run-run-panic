@@ -82,7 +82,16 @@ class Bench {
   async close() {
     for (const c of this.children) if (c.exitCode === null && c.signalCode === null) c.kill();
     await Promise.all(this.children.map((c) => c.exited));
-    fs.rmSync(this.tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    // 窓の部品（WebView2）は EXE より少し遅れて終わり、その間もファイルを書く。
+    // 一覧から取り直して消す。消せないままなら、部品が残っているので失敗にする
+    for (const end = Date.now() + 20000; ; await sleep(300)) {
+      try {
+        fs.rmSync(this.tmp, { recursive: true, force: true });
+        return;
+      } catch (e) {
+        if (Date.now() > end) throw e;
+      }
+    }
   }
 }
 

@@ -36,48 +36,46 @@ async function openWindow(bench) {
   return { child, remote, page };
 }
 
-test('D1. 窓で遊び、自己ベストと制限時間が残り、「アプリを終了」で終わる', { skip: process.platform !== 'win32' && 'Windows だけ' }, async () => {
+test('D1. 窓で遊び、自己ベストと制限時間が残り、「アプリを終了」で終わる', { skip: process.platform !== 'win32' && 'Windows だけ' }, async (t) => {
   const bench = new Bench({});
+  // 片付けの失敗で本体の失敗が隠れないよう、finally ではなく後始末に置く
+  t.after(() => bench.close());
+  t.after(() => bench.run('--stop', '--force'));
   fs.mkdirSync(SHOTS, { recursive: true });
   fs.mkdirSync(path.join(bench.local, 'data'), { recursive: true });
   fs.writeFileSync(path.join(bench.local, 'data', 'saved.json'), JSON.stringify({ values: { [BEST]: '1', 'dodge-chaos.maze-best.v1.3m': '777' } }));
-  try {
-    const { child, page } = await openWindow(bench);
-    const problems = [];
-    page.on('pageerror', (e) => problems.push(e.message));
-    assert.equal(new URL(page.url()).host, 'app.localhost');
-    assert.deepEqual(await page.evaluate(() => [window.DodgeChaos.game.store.best, window.DodgeChaos.game.mazeStore.best]), [1, 777]);
-    await page.waitForFunction(() => window.DodgeChaos.backendLink.state() === 'online');
+  const { child, page } = await openWindow(bench);
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  assert.equal(new URL(page.url()).host, 'app.localhost');
+  assert.deepEqual(await page.evaluate(() => [window.DodgeChaos.game.store.best, window.DodgeChaos.game.mazeStore.best]), [1, 777]);
+  await page.waitForFunction(() => window.DodgeChaos.backendLink.state() === 'online');
 
-    // 制限時間を選ぶと、保存先に残る
-    await page.click('.limit-btn[data-minutes="5"]');
-    await until('制限時間の保存', () => bench.saved()['dodge-chaos.line-settings.v1'] === '{"timeLimit":5}');
+  // 制限時間を選ぶと、保存先に残る
+  await page.click('.limit-btn[data-minutes="5"]');
+  await until('制限時間の保存', () => bench.saved()['dodge-chaos.line-settings.v1'] === '{"timeLimit":5}');
 
-    // 遊んで、途中で終えると、自己ベストが残る
-    await page.click('#start-button');
-    await page.mouse.move(400, 300);
-    await page.waitForFunction(() => window.DodgeChaos.game.score > 1);
-    await page.screenshot({ path: path.join(SHOTS, 'D1-desktop-play.png') });
-    await page.keyboard.press('Escape');
-    await page.click('#finish-button');
-    const best = await page.evaluate(() => window.DodgeChaos.game.store.best);
-    assert.ok(best > 1);
-    await until('自己ベストの保存', () => bench.saved()[BEST] === String(best));
+  // 遊んで、途中で終えると、自己ベストが残る
+  await page.click('#start-button');
+  await page.mouse.move(400, 300);
+  await page.waitForFunction(() => window.DodgeChaos.game.score > 1);
+  await page.screenshot({ path: path.join(SHOTS, 'D1-desktop-play.png') });
+  await page.keyboard.press('Escape');
+  await page.click('#finish-button');
+  const best = await page.evaluate(() => window.DodgeChaos.game.store.best);
+  assert.ok(best > 1);
+  await until('自己ベストの保存', () => bench.saved()[BEST] === String(best));
 
-    await page.click('#title-button');
-    await page.click('#quit-app-button');
-    assert.equal(await exitedWithin(child, 10000), true, '「アプリを終了」で終わらない');
-    assert.equal(await child.exited, 0);
-    assert.equal(bench.state(), null);
-    assert.deepEqual(problems, []);
+  await page.click('#title-button');
+  await page.click('#quit-app-button');
+  assert.equal(await exitedWithin(child, 10000), true, '「アプリを終了」で終わらない');
+  assert.equal(await child.exited, 0);
+  assert.equal(bench.state(), null);
+  assert.deepEqual(problems, []);
 
-    // もう一度開いても残っている
-    const again = await openWindow(bench);
-    assert.equal(await again.page.evaluate(() => window.DodgeChaos.game.store.best), best);
-    assert.equal(bench.run('--stop').status, 0);
-    assert.equal(await exitedWithin(again.child, 5000), true);
-  } finally {
-    bench.run('--stop', '--force');
-    await bench.close();
-  }
+  // もう一度開いても残っている
+  const again = await openWindow(bench);
+  assert.equal(await again.page.evaluate(() => window.DodgeChaos.game.store.best), best);
+  assert.equal(bench.run('--stop').status, 0);
+  assert.equal(await exitedWithin(again.child, 5000), true);
 });
