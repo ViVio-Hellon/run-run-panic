@@ -2,41 +2,37 @@
 
 /*
  * デスクトップ版の窓（WebView2）を実際に操作する。Windows だけ（GitHub Actions）。
- * WebView2 の遠隔操作の口は、試験の環境変数で開けたときだけ開く。EXE 自身はポートを開かない。
+ * WebView2 の遠隔操作の口は、Actions の中だけで WebView2 のポリシー（レジストリ）を使って開ける。
+ * EXE には試験用の口を作らない。番号は環境変数 DESKTOP_DEBUG_PORT で受け取る（無ければ飛ばす）。
  */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const net = require('node:net');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { chromium } = require('playwright');
 const { Bench, ROOT, exitedWithin, until } = require('./_exe');
 
 const BEST = 'dodge-chaos.best-score.v1';
 const SHOTS = path.join(ROOT, 'test-results', 'e2e');
 
-function freePort() {
-  return new Promise((resolve) => {
-    const srv = net.createServer().listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => resolve(port));
-    });
-  });
-}
+const PORT = process.env.DESKTOP_DEBUG_PORT;
 
 async function openWindow(bench) {
-  const port = await freePort();
-  const child = await bench.start(['--launcher-protocol', '1'], /"event":"ready"/, {
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`
+  const child = await bench.start(['--launcher-protocol', '1'], /"event":"ready"/);
+  let last;
+  const remote = await until('窓への接続', () => chromium.connectOverCDP(`http://127.0.0.1:${PORT}`).catch((e) => { last = e; }), 30000).catch((e) => {
+    const ps = "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ForEach-Object { $_.CommandLine }";
+    const seen = spawnSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8' }).stdout;
+    throw new Error(`${e.message}\n${last && last.message}\n${seen}`);
   });
-  const remote = await until('窓への接続', () => chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null), 30000);
   const page = await until('画面', () => remote.contexts()[0].pages()[0]);
   await page.waitForFunction(() => window.DodgeChaos && window.DodgeChaos.game && window.DodgeChaos.backendLink);
   return { child, remote, page };
 }
 
-test('D1. 窓で遊び、自己ベストと制限時間が残り、「アプリを終了」で終わる', { skip: process.platform !== 'win32' && 'Windows だけ' }, async (t) => {
+test('D1. 窓で遊び、自己ベストと制限時間が残り、「アプリを終了」で終わる', { skip: !PORT && 'Windows の Actions だけ' }, async (t) => {
   const bench = new Bench({});
   // 片付けの失敗で本体の失敗が隠れないよう、finally ではなく後始末に置く
   t.after(() => bench.close());

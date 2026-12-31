@@ -57,7 +57,18 @@ jobs:
       - name: Game logic tests
         run: npm test
       - name: Desktop window
-        run: node --test tests/js/e2e/desktop.test.js
+        shell: powershell
+        env:
+          DESKTOP_DEBUG_PORT: "9333"
+        run: |
+          # open the remote control port of WebView2 by its policy, on this runner only
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'DodgeChaos.exe' -Value '--remote-debugging-port=9333' -PropertyType String -Force | Out-Null
+          node --test tests/js/e2e/desktop.test.js
+          $code = $LASTEXITCODE
+          Remove-Item -Path $key -Recurse
+          exit $code
       - name: Browser and launcher
         if: ${{ !cancelled() }}
         run: node --test --test-concurrency=1 tests/js/e2e/launcher.test.js tests/js/e2e/backend.test.js
