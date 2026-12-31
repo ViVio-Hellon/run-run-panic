@@ -28,6 +28,9 @@ $exe = Join-Path $Dir 'DodgeChaos.exe'
 if (Get-Command python, pythonw, py -ErrorAction SilentlyContinue) { throw 'python is still on PATH' }
 $check = Run $exe '--check'
 Check 'exe --check' ($check.Code -eq 0) ("exit {0}, {1} lines" -f $check.Code, $check.Lines.Count)
+# "< nul" answers the pause that start.bat keeps for people
+$diag = Run 'cmd.exe' ('/c ""' + (Join-Path $Dir 'start.bat') + '" --check < nul"')
+Check 'start.bat --check' ($diag.Code -eq 0) ("exit {0}, {1} lines" -f $diag.Code, $diag.Lines.Count)
 Expect 'launcher_check.bat (stopped)' (Bat 'launcher_check.bat') 1
 Expect 'launcher_stop.bat (stopped)' (Bat 'launcher_stop.bat') 0
 
@@ -49,6 +52,18 @@ Check 'the game page is served' ($page.DownloadString($url).Contains('game-canva
 Expect 'launcher_stop.bat (running)' (Bat 'launcher_stop.bat') 0
 Expect 'launcher_check.bat (after stop)' (Bat 'launcher_check.bat') 1
 Check 'nothing is left' (@(Get-Process DodgeChaos -ErrorAction SilentlyContinue).Count -eq 0) ''
+
+# start.bat runs the app in its console until stop.bat ends it
+$i = New-Object System.Diagnostics.ProcessStartInfo
+$i.FileName = 'cmd.exe'; $i.Arguments = '/c ""' + (Join-Path $Dir 'start.bat') + '" < nul"'
+$i.UseShellExecute = $false; $i.CreateNoWindow = $true
+$bat = [System.Diagnostics.Process]::Start($i)
+$up = $false
+foreach ($n in 1..60) { if ((Run $exe '--status').Code -eq 0) { $up = $true; break }; Start-Sleep -Milliseconds 500 }
+Check 'start.bat starts the browser version' $up ''
+Expect 'stop.bat (running)' (Bat 'stop.bat') 0
+$ended = $bat.WaitForExit(15000)
+Check 'start.bat ends with 0' ($ended -and ($bat.ExitCode -eq 0)) ''
 if ($script:fail -gt 0) { Write-Host "FAILED: $($script:fail)"; exit 1 }
 Write-Host 'entries: all passed'
 exit 0
