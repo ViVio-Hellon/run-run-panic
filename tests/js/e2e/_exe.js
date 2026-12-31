@@ -134,4 +134,10 @@ async function open(page, url) {
   }
 }
 
-module.exports = { open, Bench, EXE, ROOT, exitedWithin, health, sleep, until };
+// 心拍の返事を受け取ってから画面を閉じる（送っている最中の心拍と、閉じた知らせを重ねない）
+async function closePage(page) {
+  await page.waitForResponse((r) => r.url().endsWith('/api/alive'));
+  await page.close();
+}
+
+module.exports = { closePage, open, Bench, EXE, ROOT, exitedWithin, health, sleep, until };

@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { chromium } = require('playwright');
-const { Bench, ROOT, exitedWithin, health: healthOf, open } = require('./_exe');
+const { Bench, ROOT, exitedWithin, health: healthOf, open, closePage } = require('./_exe');
 
 const SHOTS = path.join(ROOT, 'test-results', 'e2e');
 
@@ -85,7 +85,7 @@ test('B1. バックエンドから配信したゲームが動き、心拍で画�
   assert.equal(await exitedWithin(child, 4000), false, '画面が残っているのに止まった');
 
   // 最後の画面を閉じたら、猶予の後に止まる
-  await page.close();
+  await closePage(page);
   assert.equal(await exitedWithin(child, 8000), true, '画面を閉じても止まらない');
   assert.equal(await child.exited, 0);
   assert.equal(bench.state(), null);
@@ -288,8 +288,8 @@ test('B7. 自己ベストと制限時間が保存先に残り、ブラウザー�
   });
   assert.deepEqual(seen, [4321, 777]);
   assert.deepEqual(a.problems.concat(b.problems), []);
-  await a.page.close();
-  await b.page.close();
+  await closePage(a.page);
+  await closePage(b.page);
   assert.equal(await exitedWithin(child, 8000), true);
   await first.close();
   await second.close();
